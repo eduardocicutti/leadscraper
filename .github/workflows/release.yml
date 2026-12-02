@@ -44,8 +44,8 @@ jobs:
         run: python -m pytest
 
       - name: Build sidecar and bundle Playwright
-        shell: cmd
-        run: build-sidecar.bat
+        shell: pwsh
+        run: ./.github/scripts/empacotar-sidecar.ps1
 
       - name: Build and upload Tauri release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
