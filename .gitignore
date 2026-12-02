@@ -20,7 +20,7 @@ banco.db
 *.db
 *.municipios-ibge.json
 
-# Sidecar binaries (rebuild with build-sidecar.bat)
+# Sidecar binaries
 src-tauri/binaries/*.exe
 src-tauri/binaries/ms-playwright/
 build/sidecar/
@@ -47,3 +47,7 @@ docs/qa/
 docs/render-*/
 updater-private.key
 updater-private.key.pub
+/desenvolvimento-local/
+AGENTS.md
+/README.md
+*.[bB][aA][tT]
