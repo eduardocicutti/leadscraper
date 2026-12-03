@@ -1,3 +1,4 @@
+import { VinculosProjeto } from "./VinculosProjeto";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Botao } from "../../components/ui/Botao";
@@ -27,6 +28,7 @@ function CartaoProjeto({projeto}:{projeto:Projeto}){
   const salvar=useMutation({mutationFn:(campos:FormData)=>gravar(`projetos/${projeto.id}/marcos`,{titulo:campos.get("titulo"),prazoData:campos.get("prazo")||null}),onSuccess:async()=>{await cache.invalidateQueries({queryKey:["crm","projetos"]});abrir(false);}});
   const mudar=useMutation({mutationFn:({id,version,situacao}:{id:string;version:number;situacao:string})=>gravar(`projetos/${projeto.id}/marcos/${id}`,{version,situacao},"PATCH"),onSuccess:()=>cache.invalidateQueries({queryKey:["crm","projetos"]})});
   return <article className="painel crm-formulario"><span className="selo">{projeto.tipoProjeto==="entrega"?"Entrega":"Prospecção"}</span><h2>{projeto.nome}</h2><p>{projeto.empresaNome} · {projeto.responsavel}</p><p>{projeto.escopo}</p><p>{projeto.situacao}{projeto.prazoData&&" · "+formatarDataCivil(projeto.prazoData)}</p>
+  {projeto.tipoProjeto==="prospeccao" && <VinculosProjeto projeto={projeto}/>}
   <h3>Marcos</h3>{projeto.marcos.length?<ul className="crm-registros">{projeto.marcos.map(m=><li key={m.id}><strong>{m.titulo}</strong><span>{m.situacao==="concluido"?"Concluído":"Pendente"}{m.prazoData&&" · "+formatarDataCivil(m.prazoData)}</span><Botao disabled={mudar.isPending} onClick={()=>mudar.mutate({id:m.id,version:m.version,situacao:m.situacao==="concluido"?"pendente":"concluido"})}>{m.situacao==="concluido"?"Reabrir marco":"Concluir marco"}</Botao></li>)}</ul>:<p>Nenhum marco cadastrado.</p>}
   {mudar.error&&<p role="alert">{mensagemErroCrm(mudar.error)}</p>}
   {aberto?<form onSubmit={e=>{e.preventDefault();salvar.mutate(new FormData(e.currentTarget));}}><label className="campo">Título do marco<input name="titulo" required maxLength={150}/></label><label className="campo">Prazo do marco<input type="date" name="prazo"/></label>{salvar.error&&<p role="alert">{mensagemErroCrm(salvar.error)}</p>}<div className="acoes"><Botao type="submit" carregando={salvar.isPending}>Salvar marco</Botao><Botao onClick={()=>abrir(false)}>Cancelar</Botao></div></form>:<Botao onClick={()=>abrir(true)}>Adicionar marco</Botao>}</article>;

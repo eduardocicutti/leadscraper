@@ -91,3 +91,11 @@ def criarMarco(projetoId:UUID,entrada:NovoMarco,membro:Membro):
 @rotas.patch("/projetos/{projetoId}/marcos/{marcoId}")
 def atualizarMarco(projetoId:UUID,marcoId:UUID,entrada:EdicaoMarco,membro:Membro):
     return carteira.salvarMarco(membro,projetoId,entrada,marcoId)
+class VinculoProjeto(Entrada):
+    tipo: Literal["empresa", "atividade"]
+    registroId: UUID
+
+
+@rotas.post("/projetos/{projetoId}/vinculos")
+def vincular(projetoId: UUID, entrada: VinculoProjeto, membro: Membro):
+    return carteira.vincularRegistro(membro, projetoId, entrada)

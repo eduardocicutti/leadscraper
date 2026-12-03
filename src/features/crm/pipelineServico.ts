@@ -6,7 +6,8 @@ export const etapas = {contato:"Contato",diagnostico:"Diagnóstico",proposta:"Pr
 export type Etapa = keyof typeof etapas;
 export type Oportunidade = {id:string;version:number;titulo:string;empresaId:string;empresaNome:string;responsavel:string;etapa:Etapa;valorCentavos?:number|null;dataFechamento:string|null;motivoPerda:string|null};
 export type Marco = {id:string;version:number;titulo:string;prazoData:string|null;situacao:string};
-export type Projeto = {id:string;version:number;nome:string;empresaId:string;empresaNome:string;tipoProjeto:"prospeccao"|"entrega";escopo:string;responsavel:string;prazoData:string|null;situacao:string;marcos:Marco[]};
+export type TipoVinculo = "empresa"|"atividade"|"busca";
+export type Projeto = {id:string;version:number;nome:string;empresaId:string;empresaNome:string;tipoProjeto:"prospeccao"|"entrega";escopo:string;responsavel:string;prazoData:string|null;situacao:string;vinculos?:{tipo:TipoVinculo;registroId:string;nome:string}[];marcos:Marco[]};
 type Pagina<T> = {itens:T[];total:number;pagina:number};
 export function rotuloEtapa(valor:string):valor is Etapa {return Object.prototype.hasOwnProperty.call(etapas,valor);}
 function registro(valor:unknown):valor is Record<string,unknown> {return typeof valor==="object"&&valor!==null;}
@@ -21,7 +22,7 @@ function ehMarco(valor:unknown):valor is Marco {
   return ehItem(valor)&&typeof valor.titulo==="string"&&textoOpcional(valor.prazoData)&&typeof valor.situacao==="string";
 }
 export function ehProjeto(valor:unknown):valor is Projeto {
-  return ehItem(valor)&&typeof valor.nome==="string"&&typeof valor.empresaId==="string"&&typeof valor.empresaNome==="string"&&typeof valor.responsavel==="string"&&typeof valor.escopo==="string"&&textoOpcional(valor.prazoData)&&typeof valor.situacao==="string"&&(valor.tipoProjeto==="entrega"||valor.tipoProjeto==="prospeccao")&&Array.isArray(valor.marcos)&&valor.marcos.every(ehMarco);
+  return ehItem(valor)&&typeof valor.nome==="string"&&typeof valor.empresaId==="string"&&typeof valor.empresaNome==="string"&&typeof valor.responsavel==="string"&&typeof valor.escopo==="string"&&textoOpcional(valor.prazoData)&&typeof valor.situacao==="string"&&(valor.tipoProjeto==="entrega"||valor.tipoProjeto==="prospeccao")&&(valor.vinculos===undefined||(Array.isArray(valor.vinculos)&&valor.vinculos.every(v=>registro(v)&&["empresa","atividade","busca"].some(tipo=>tipo===v.tipo)&&typeof v.registroId==="string"&&typeof v.nome==="string")))&&Array.isArray(valor.marcos)&&valor.marcos.every(ehMarco);
 }
 function cabecalhos() {return {"X-Operador-Local":useAppStore.getState().prospectador.trim()||"Operador local"};}
 export async function listar<T>(recurso:string, pagina:number, validar:(valor:unknown)=>valor is T, filtros:Record<string,string>={}):Promise<Pagina<T>> {

@@ -39,8 +39,32 @@ def test_percurso_corporativo_da_venda_ao_marco(monkeypatch):
             assert criar("projetos",projeto)["id"] == entrega["id"]
             criar("projetos/"+entrega["id"]+"/marcos",dict(titulo="Aceite"))
             assert cliente.get(raiz+"/projetos").json()["itens"][0]["marcos"][0]["titulo"] == "Aceite"
+            caminhoEntrega = raiz+"/projetos/"+entrega["id"]+"/vinculos"
+            vinculo = {"tipo":"empresa","registroId":str(empresa)}
+            assert cliente.post(caminhoEntrega,json=vinculo).status_code == 422
+            projeto.update(tipoProjeto="prospeccao", oportunidadeId=None)
+            prospeccao = criar("projetos",projeto)
+            rota = raiz+"/projetos/"+prospeccao["id"]+"/vinculos"
+            primeira = cliente.post(rota,json=vinculo)
+            assert primeira.status_code == 200, primeira.text
+            assert primeira.json()["vinculos"] == [{**vinculo,"nome":"Empresa fictícia"}]
+            assert cliente.post(rota,json=vinculo).json()["version"] == primeira.json()["version"]
+            with conectar() as banco:
+                visitante = banco.execute('INSERT INTO comercial.membro ("organizationId",email,nome,cargo,"equipeId") VALUES (%s,%s,%s,%s,%s) RETURNING *',
+                                          (org,"visitante-"+org+"@example.invalid","Visitante","assessorMarketing","marketing")).fetchone()
+                tarefa = banco.execute('INSERT INTO comercial.tarefa (id,"organizationId","responsavelId","autorId",titulo) VALUES (%s,%s,%s,%s,%s) RETURNING id',
+                                       (uuid4(), org, membro["id"], membro["id"], "Retorno")).fetchone()["id"]
+                banco.execute('INSERT INTO comercial.concessao ("organizationId","tipoRecurso","recursoId","membroId",permissao) VALUES (%s,%s,%s,%s,%s)',
+                              (org,"projeto",prospeccao["id"],visitante["id"],"edicao"))
+            tarefaVinculada = {"tipo":"atividade","registroId":str(tarefa)}
+            assert cliente.post(rota,json=tarefaVinculada).status_code == 200
+            aplicativo.dependency_overrides[membroAtual] = lambda: visitante
+            visiveis = cliente.get(raiz+"/projetos").json()["itens"]
+            assert len(visiveis) == 1 and visiveis[0]["vinculos"] == []
+            assert cliente.post(rota,json=tarefaVinculada).status_code == 404
+            assert cliente.post(rota,json=vinculo).status_code == 404
     finally:
         with conectar() as banco:
             banco.execute('DELETE FROM comercial.marco WHERE "projetoId" IN (SELECT id FROM comercial.projeto WHERE "organizationId"=%s)',(org,))
-            for tabela in ("projeto","oportunidade","crm_evento","crm_lead","crm_empresa","auditoria","membro"):
+            for tabela in ("concessao","projeto","tarefa","oportunidade","crm_evento","crm_lead","crm_empresa","auditoria","membro"):
                 banco.execute(f'DELETE FROM comercial.{tabela} WHERE "organizationId"=%s',(org,))

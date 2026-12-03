@@ -3,7 +3,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from backend.services.identidade import auditar
-from backend.services.tarefas import ESCOPO_GESTAO, conferirResponsavel, conexaoAtiva
+from backend.services.tarefas import CONSULTA_QUADRO, obterTarefa, ESCOPO_GESTAO, conferirResponsavel, conexaoAtiva
 
 DETALHES = {
     "oportunidade": 'recurso.titulo,recurso.etapa,recurso."dataFechamento",recurso."motivoPerda",CASE WHEN ' + ESCOPO_GESTAO + ' THEN recurso."valorCentavos" END AS "valorCentavos"',
@@ -33,18 +33,30 @@ def carregar(banco,membro,tipo,recursoId,editar=False):
     if editar and not recurso["podeEditar"]:
         raise HTTPException(403,"Você não pode editar este registro.")
     if tipo == "projeto":
-        anexarMarcos(banco,[recurso])
+        anexarDetalhes(banco,membro,[recurso])
     return recurso
 
 
-def anexarMarcos(banco,projetos):
+def anexarDetalhes(banco,membro,projetos):
     indice = {projeto["id"]: projeto for projeto in projetos}
     for projeto in projetos:
         projeto["marcos"] = []
+        projeto["vinculos"] = []
     if indice:
         for marco in banco.execute('SELECT id,"projetoId",titulo,"prazoData",situacao,version FROM comercial.marco WHERE "projetoId"=ANY(%s) ORDER BY "prazoData" NULLS LAST,titulo,id',
                                    (list(indice),)):
             indice[marco["projetoId"]]["marcos"].append(marco)
+
+        fontes = (
+            ("empresa", "projeto_empresa", "empresaId", "nome", CONSULTA_EMPRESA),
+            ("atividade", "projeto_tarefa", "tarefaId", "titulo", CONSULTA_QUADRO),
+        )
+        for tipo, tabela, chave, campoNome, escopo in fontes:
+            consulta = f"""SELECT vinculo."projetoId", permitido.id AS "registroId", permitido.{campoNome} AS nome
+                FROM comercial.{tabela} vinculo JOIN ({escopo}) permitido ON permitido.id=vinculo."{chave}"
+                WHERE vinculo."projetoId"=ANY(%s) ORDER BY nome, permitido.id"""
+            for linha in banco.execute(consulta, (membro["id"], list(indice))):
+                indice[linha.pop("projetoId")]["vinculos"].append({**linha, "tipo": tipo})
 
 
 def listar(membro,tipo,pagina,tamanho,empresaId,filtro):
@@ -61,7 +73,7 @@ def listar(membro,tipo,pagina,tamanho,empresaId,filtro):
         itens = banco.execute(consulta+' ORDER BY recurso."updatedAt" DESC,recurso.id LIMIT %s OFFSET %s',
                               (*parametros,tamanho,(pagina-1)*tamanho)).fetchall()
         if tipo=="projeto":
-            anexarMarcos(banco,itens)
+            anexarDetalhes(banco,membro,itens)
         return {"itens":itens,"total":total,"pagina":pagina,"tamanhoPagina":tamanho}
 
 
@@ -164,3 +176,22 @@ def salvarMarco(membro,projetoId,entrada,marcoId=None):
         banco.execute('UPDATE comercial.projeto SET version=version+1,"updatedAt"=now() WHERE id=%s',(projetoId,))
         registrarEvento(banco,membro,projeto["empresaId"],"marco","Marco do projeto atualizado",projetoId)
         return carregar(banco,membro,"projeto",projetoId)
+
+
+def vincularRegistro(membro, projetoId, entrada):
+    with conexaoAtiva(membro) as banco:
+        projeto = carregar(banco, membro, "projeto", projetoId, editar=True)
+        if projeto["tipoProjeto"] != "prospeccao":
+            raise HTTPException(422, "Selecione um projeto de prospecção.")
+        if entrada.tipo == "empresa":
+            conferirEmpresa(banco, membro, entrada.registroId)
+            tabela, campo = "projeto_empresa", "empresaId"
+        else:
+            obterTarefa(banco, membro, entrada.registroId)
+            tabela, campo = "projeto_tarefa", "tarefaId"
+        inserido = banco.execute(f'INSERT INTO comercial.{tabela} ("projetoId","{campo}") VALUES (%s,%s) ON CONFLICT DO NOTHING',
+                                 (projetoId, entrada.registroId))
+        if inserido.rowcount:
+            banco.execute('UPDATE comercial.projeto SET version=version+1,"updatedAt"=now() WHERE id=%s', (projetoId,))
+            registrarEvento(banco, membro, projeto["empresaId"], "projeto", "Vínculo de prospecção adicionado", projetoId)
+        return carregar(banco, membro, "projeto", projetoId)
