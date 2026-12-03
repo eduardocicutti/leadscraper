@@ -1,0 +1,46 @@
+import os
+from uuid import uuid4
+import pytest
+from fastapi.testclient import TestClient
+from backend.api.identidade import membroAtual
+from backend.api.plataforma import criarPlataforma
+from backend.services.identidade import conectar
+
+
+def test_percurso_corporativo_da_venda_ao_marco(monkeypatch):
+    dsn = os.environ.get("CRM_TESTE_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("Requer PostgreSQL de homologação com as migrations aplicadas.")
+    monkeypatch.setenv("CRM_POSTGRES_DSN", dsn)
+    org, empresa, lead = str(uuid4()), uuid4(), uuid4()
+    with conectar() as banco:
+        membro = banco.execute('INSERT INTO comercial.membro ("organizationId",email,nome,cargo,"equipeId") VALUES (%s,%s,%s,%s,%s) RETURNING *',
+                               (org, org+"@example.invalid","Gestora","presidente","comercial")).fetchone()
+        banco.execute('INSERT INTO comercial.crm_empresa (id,"organizationId",nome,"nomeNormalizado",responsavel,"createdBy","updatedBy","createdAt","updatedAt") VALUES (%s,%s,%s,%s,%s,%s,%s,now(),now())',
+                      (empresa,org,"Empresa fictícia","empresa ficticia",str(membro["id"]),"teste","teste"))
+        banco.execute('INSERT INTO comercial.crm_lead (id,"empresaId","organizationId",situacao,"createdBy","updatedBy","createdAt","updatedAt") VALUES (%s,%s,%s,%s,%s,%s,now(),now())',
+                      (lead,empresa,org,"qualificado","teste","teste"))
+    aplicativo = criarPlataforma()
+    aplicativo.dependency_overrides[membroAtual] = lambda: membro
+    raiz = "/api/v1/crm"
+    try:
+        with TestClient(aplicativo) as cliente:
+            def criar(recurso, campos):
+                resposta = cliente.post(raiz+"/"+recurso,json=campos)
+                assert resposta.status_code == 201, resposta.text
+                return resposta.json()
+            dados = dict(empresaId=str(empresa),titulo="Portal",responsavel=str(membro["id"]),versaoLead=1)
+            venda = criar("oportunidades",dados)
+            assert criar("oportunidades",dados)["id"] == venda["id"]
+            ganho = cliente.patch(raiz+"/oportunidades/"+venda["id"],json=dict(version=1,etapa="ganho",valorCentavos=150000,dataFechamento="2026-12-03"))
+            assert ganho.status_code == 200, ganho.text
+            projeto = dict(nome="Portal",tipoProjeto="entrega",escopo="Entrega do portal",oportunidadeId=venda["id"],empresaId=str(empresa),responsavel=str(membro["id"]))
+            entrega = criar("projetos",projeto)
+            assert criar("projetos",projeto)["id"] == entrega["id"]
+            criar("projetos/"+entrega["id"]+"/marcos",dict(titulo="Aceite"))
+            assert cliente.get(raiz+"/projetos").json()["itens"][0]["marcos"][0]["titulo"] == "Aceite"
+    finally:
+        with conectar() as banco:
+            banco.execute('DELETE FROM comercial.marco WHERE "projetoId" IN (SELECT id FROM comercial.projeto WHERE "organizationId"=%s)',(org,))
+            for tabela in ("projeto","oportunidade","crm_evento","crm_lead","crm_empresa","auditoria","membro"):
+                banco.execute(f'DELETE FROM comercial.{tabela} WHERE "organizationId"=%s',(org,))

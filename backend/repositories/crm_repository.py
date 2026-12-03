@@ -41,7 +41,7 @@ def inserir(conexao: Connection, tabela: str, valores: dict) -> None:
         "crm_atividade",
         "crm_evento",
         "crm_origem_selecionada",
-        "crm_origem_historico",
+        "crm_origem_historico", "crm_oportunidade", "crm_projeto", "crm_marco",
     }
     if tabela not in tabelasPermitidas:
         raise ValueError("Tabela inválida.")
@@ -60,7 +60,7 @@ def atualizar(
     valores: dict,
     contexto: ContextoLocal,
 ) -> None:
-    if tabela not in {"crm_empresa", "crm_contato", "crm_atividade", "crm_lead"}:
+    if tabela not in {"crm_empresa", "crm_contato", "crm_atividade", "crm_lead", "crm_oportunidade", "crm_projeto", "crm_marco"}:
         raise ValueError("Tabela inválida.")
     atribuicoes = ",".join(f"{campo}=:{campo}" for campo in valores)
     resultado = conexao.execute(

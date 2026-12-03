@@ -323,6 +323,8 @@ def qualificarEmpresa(
         if not registros:
             raise ErroCrm("Qualificação não encontrada.", "NAO_ENCONTRADO", 404)
         anterior = registros[0]
+        if anterior["situacao"] == "convertido":
+            raise ErroCrm("O lead já foi convertido em oportunidade.", "CONFLITO", 409)
         if anterior["version"] != entrada.version:
             raise ErroCrm(
                 "A qualificação mudou. Recarregue o cadastro antes de editar.",

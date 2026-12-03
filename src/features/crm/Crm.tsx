@@ -1,3 +1,4 @@
+import { MesclarEmpresa } from "./MesclarEmpresa";
 import { useEffect, useState, type FormEvent } from "react";
 import { QualificacaoLead } from "./QualificacaoLead";
 import { PaginacaoDetalhe } from "./PaginacaoDetalhe";
@@ -614,8 +615,9 @@ function Detalhes({
                 {erro}
               </p>
             )}
+            {!empresa.arquivada && <MesclarEmpresa key={empresa.id} destino={empresa} atualizar={atualizar} />}
             {empresa.qualificacao && (
-              <QualificacaoLead
+              <QualificacaoLead empresa={empresa}
                 key={`${empresa.id}:${empresa.qualificacao.version}`}
                 empresaId={empresaId}
                 qualificacao={empresa.qualificacao}

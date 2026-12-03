@@ -1,0 +1,5 @@
+.area-corporativa,.acesso-corporativo{max-width:76rem;margin:auto;padding:clamp(1rem,3vw,3rem)}
+.area-corporativa header,.marca-corporativa,.area-corporativa nav,.area-corporativa form{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.area-corporativa header{justify-content:space-between}.area-corporativa label{display:grid;gap:.3rem}
+.area-corporativa section,.area-corporativa article,.area-corporativa nav{padding:1rem}.colunas-equipe{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr));gap:1rem}
+.colunas-equipe section,.colunas-equipe article{border:1px solid currentColor;border-radius:.5rem}.foto-perfil{width:5rem;height:5rem;object-fit:contain}

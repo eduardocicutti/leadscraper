@@ -1307,3 +1307,8 @@ form.crm-formulario {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.pipeline-comercial { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap: 1rem; align-items: start; }
+.grupo-negociacoes { min-width: 0; display: grid; gap: .75rem; align-content: start; }
+.grupo-negociacoes > h2 { font-size: 1.05rem; padding-bottom: .5rem; border-bottom: 1px solid var(--border); }
+.grupo-negociacoes > article { overflow-wrap: anywhere; }

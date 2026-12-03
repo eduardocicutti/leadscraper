@@ -1,3 +1,7 @@
+import { Projetos } from "./features/crm/Projetos";
+import { Pipeline } from "./features/crm/Pipeline";
+import { Corporativo } from "./features/corporativo/Corporativo";
+import { modoCorporativo } from "./features/corporativo/servico";
 import {
   QueryClient,
   QueryClientProvider,
@@ -30,6 +34,8 @@ function ConteudoPagina() {
   if (NAVEGACAO.find((item) => item.tela === tela)?.fase)
     return <ModuloPlanejado />;
   switch (tela) {
+    case "opportunities": return <Pipeline />;
+    case "projects": return <Projetos />;
     case "companies":
       return <Crm key="empresas" modo="empresas" />;
     case "contacts":
@@ -138,7 +144,7 @@ function Workspace() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <Workspace />
+      {modoCorporativo ? <Corporativo /> : <Workspace />}
     </QueryClientProvider>
   );
 }

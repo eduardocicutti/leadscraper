@@ -1,3 +1,4 @@
+import { modoCorporativo, consultar } from "../features/corporativo/servico";
 import axios from "axios";
 import { api } from "../api";
 import { useAppStore } from "../store";
@@ -69,7 +70,7 @@ export interface DetalheEmpresa extends Empresa {
 
 export interface Qualificacao {
   id: string;
-  situacao: "novo" | "analise" | "qualificado" | "desqualificado";
+  situacao: "novo" | "analise" | "qualificado" | "desqualificado" | "convertido";
   motivo: string;
   version: number;
 }
@@ -112,7 +113,7 @@ function ehIdCrm(valor: unknown): valor is string {
 
 function ehSituacaoQualificacao(valor: unknown): valor is Qualificacao["situacao"] {
   return valor === "novo" || valor === "analise" ||
-    valor === "qualificado" || valor === "desqualificado";
+    valor === "qualificado" || valor === "desqualificado" || valor === "convertido";
 }
 
 export function ehEmpresa(valor: unknown): valor is Empresa {
@@ -210,6 +211,10 @@ export async function consultarCrm<T>(
   validar: Validador<T>,
   parametros?: Record<string, string | number | boolean>,
 ): Promise<T> {
+  if(modoCorporativo) {
+    const busca = new URLSearchParams(Object.entries(parametros ?? {}).map(([chave,valor])=>[chave,String(valor)]));
+    return validarResposta(await consultar<unknown>("crm/"+caminho+"?"+busca), validar);
+  }
   const resposta = await api.get<unknown>(`/api/v1/crm/${caminho}`, {
     params: parametros,
     headers: cabecalhos(),

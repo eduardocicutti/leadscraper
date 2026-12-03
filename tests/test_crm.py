@@ -479,7 +479,7 @@ def test_migracao_002_faz_backup_da_base_com_crm_anterior(tmp_path, monkeypatch)
         assert conexao.execute("SELECT * FROM crm_empresa").fetchall() == []
     with closing(sqlite3.connect(caminho)) as conexao:
         assert conexao.execute("SELECT versao FROM crm_migration ORDER BY versao").fetchall() == [
-            (1,), (2,)
+            (1,), (2,), (3,)
         ]
 
 
@@ -701,3 +701,63 @@ def test_migracao_invalida_reverte_estrutura(tmp_path, monkeypatch):
             ).fetchall()
             == []
         )
+
+
+def test_mesclagem_preserva_contatos_e_rejeita_versao_antiga(cliente):
+    destino = cadastrar(cliente, nome="Clínica Alfa")
+    origem = cadastrar(cliente, nome="Comercial Beta", telefone="27999991234", site="https://exemplo.test")
+    url = f"/api/v1/crm/empresas/{destino['id']}/mesclar"
+    pedido = {"origemId": origem["id"], "versaoOrigem": 2, "versaoDestino": 1, "camposDaOrigem": ["site"]}
+    assert cliente.post(url, json=pedido).status_code == 409
+    pedido["versaoOrigem"] = 1
+    resposta = cliente.post(url, json=pedido)
+    assert resposta.status_code == 200, resposta.text
+    detalhe = cliente.get(f"/api/v1/crm/empresas/{destino['id']}").json()
+    assert detalhe["nome"] == "Clínica Alfa"
+    assert detalhe["site"] == "https://exemplo.test"
+    assert detalhe["contatos"][0]["telefoneNormalizado"] == "5527999991234"
+    assert cliente.post(url, json=pedido).status_code == 409
+
+def test_conversao_pipeline_projetos_e_marcos(cliente):
+    raiz = "/api/v1/crm"
+    empresa = cadastrar(cliente)
+    empresaId = empresa["id"]
+    caminhoEmpresa = f"{raiz}/empresas/{empresaId}"
+    oportunidade = {"empresaId":empresaId,"titulo":"Portal","responsavel":"Comercial","versaoLead":2}
+    assert cliente.post(f"{raiz}/oportunidades",json=oportunidade).status_code == 409
+    lead = cliente.get(caminhoEmpresa).json()["qualificacao"]
+    resposta = cliente.put(caminhoEmpresa+"/qualificacao", json={"version":lead["version"],"situacao":"qualificado"})
+    assert resposta.status_code == 200, resposta.text
+    oportunidade["versaoLead"] = resposta.json()["version"]
+    criada = cliente.post(f"{raiz}/oportunidades",json=oportunidade)
+    assert criada.status_code == 201, criada.text
+    registro = criada.json()
+    assert cliente.post(f"{raiz}/oportunidades",json=oportunidade).json()["id"] == registro["id"]
+    assert cliente.get(caminhoEmpresa).json()["qualificacao"]["situacao"] == "convertido"
+    caminho = f"{raiz}/oportunidades/{registro['id']}"
+    assert cliente.patch(caminho,json={"version":1,"etapa":"perdido","dataFechamento":"2026-12-03"}).status_code == 400
+    assert cliente.patch(caminho,json={"version":1,"etapa":"proposta"}).status_code == 400
+    projeto = {"tipoProjeto":"entrega","nome":"Portal","escopo":"Site","empresaId":empresaId,
+               "oportunidadeId":registro["id"],"responsavel":"Comercial"}
+    assert cliente.post(f"{raiz}/projetos",json=projeto).status_code == 409
+    assert cliente.patch(caminho,json={"version":1,"etapa":"proposta","valorCentavos":150000}).status_code == 200
+    assert cliente.patch(caminho,json={"version":1,"etapa":"ganho","dataFechamento":"2026-12-03"}).status_code == 409
+    assert cliente.patch(caminho,json={"version":2,"etapa":"ganho","dataFechamento":"2026-12-03"}).status_code == 200
+    entrega = cliente.post(f"{raiz}/projetos",json=projeto).json()
+    assert cliente.post(f"{raiz}/projetos",json=projeto).json()["id"] == entrega["id"]
+    assert cliente.get(f"{raiz}/oportunidades",params={"etapa":"ganho"}).json()["total"] == 1
+    projeto.update(tipoProjeto="prospeccao",oportunidadeId=None)
+    independente = cliente.post(f"{raiz}/projetos",json=projeto).json()
+    marcos = f"{raiz}/projetos/{entrega['id']}/marcos"
+    marco = cliente.post(marcos,json={"titulo":"Entrega","prazoData":"2026-12-16"}).json()
+    assert cliente.patch(f"{raiz}/projetos/{independente['id']}/marcos/{marco['id']}",json={"version":1,"situacao":"concluido"}).status_code == 404
+    assert cliente.patch(f"{marcos}/{marco['id']}",json={"version":1,"situacao":"concluido"}).status_code == 200
+    assert cliente.get(f"{raiz}/projetos",params={"tipoProjeto":"entrega"}).json()["itens"][0]["marcos"][0]["situacao"] == "concluido"
+    assert {"projeto","etapa","marco","oportunidade"} <= {evento["tipo"] for evento in cliente.get(caminhoEmpresa).json()["eventos"]}
+    caminhoVinculo = f"{raiz}/projetos/{independente['id']}/vinculos"
+    for _ in range(2):
+        vinculado = cliente.post(caminhoVinculo,json={"tipo":"empresa","registroId":empresaId})
+        assert vinculado.status_code == 200 and len(vinculado.json()["vinculos"]) == 1
+    assert cliente.post(caminhoVinculo,json={"tipo":"busca","registroId":"-1"}).status_code == 404
+    resumo = cliente.get(f"{raiz}/indicadores",params={"inicio":"2026-12-01","fim":"2026-12-04"}).json()
+    assert resumo["ganhas"] == 1 and resumo["totalPorEtapa"]["ganho"] == 1 and resumo["perdidas"] == 0

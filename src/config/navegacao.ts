@@ -75,7 +75,6 @@ export const NAVEGACAO: ItemNavegacao[] = [
     descricao: "Acompanhe o andamento das negociações.",
     icone: Handshake,
     grupo: 0,
-    fase: "4",
   },
   {
     tela: "activities",
@@ -90,7 +89,6 @@ export const NAVEGACAO: ItemNavegacao[] = [
     descricao: "Acompanhe projetos comerciais e entregas aos clientes.",
     icone: FolderClosed,
     grupo: 0,
-    fase: "4",
   },
   {
     tela: "history",

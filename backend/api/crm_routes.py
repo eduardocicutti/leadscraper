@@ -20,6 +20,11 @@ from backend.api.crm_schemas import (
 )
 from backend.domain.crm import MAXIMO_INTEIRO_SQLITE, ContextoLocal, ErroCrm
 from backend.services import crm_service as servico
+from backend.services.mesclagem import mesclarEmpresas
+from backend.api.mesclagem_schema import MesclagemEntrada
+from backend.api.fluxo_schemas import (Etapa, TipoProjeto, OportunidadeEntrada, OportunidadeEdicao,
+                                      ProjetoEntrada, ProjetoEdicao, MarcoEntrada, MarcoEdicao, VinculoProjetoEntrada)
+from backend.services import fluxo_comercial as fluxo
 
 rotas = APIRouter(prefix="/api/v1/crm", tags=["CRM local"])
 
@@ -52,7 +57,7 @@ def listarEmpresas(
     pagina: Pagina = 1,
     tamanho: Tamanho = 25,
     arquivadas: bool = False,
-    qualificacao: Literal["", "novo", "analise", "qualificado", "desqualificado"] = "",
+    qualificacao: Literal["", "novo", "analise", "qualificado", "convertido", "desqualificado"] = "",
     responsavel: Responsavel = "",
     relacionamento: Literal["", "prospectada", "semAbordagem"] = "",
 ):
@@ -167,6 +172,64 @@ def listarAtividades(
         "atividades", busca, pagina, tamanho, contexto, situacao, prazo, dataReferencia,
         tipo, responsavel,
     )
+
+
+@rotas.post("/empresas/{destinoId}/mesclar")
+def confirmarMesclagem(destinoId: str, entrada: MesclagemEntrada, contexto: Contexto):
+    return mesclarEmpresas(destinoId, str(entrada.origemId), entrada.versaoDestino,
+                           entrada.versaoOrigem, entrada.camposDaOrigem, contexto)
+
+
+@rotas.get("/oportunidades")
+def oportunidades(contexto: Contexto, pagina: Pagina = 1, tamanhoPagina: Tamanho = 25,
+                  empresaId: str | None = None, etapa: Etapa | None = None):
+    return fluxo.listar(fluxo.OPORTUNIDADE, contexto, pagina, tamanhoPagina, {"empresaId":empresaId,"etapa":etapa})
+
+
+@rotas.post("/oportunidades", status_code=201)
+def criarOportunidade(entrada: OportunidadeEntrada, contexto: Contexto):
+    return fluxo.criarOportunidade(entrada,contexto)
+
+
+@rotas.patch("/oportunidades/{registroId}")
+def mudarEtapa(registroId: str, entrada: OportunidadeEdicao, contexto: Contexto):
+    return fluxo.mudarEtapa(registroId,entrada,contexto)
+
+
+@rotas.get("/projetos")
+def projetos(contexto: Contexto, pagina: Pagina = 1, tamanhoPagina: Tamanho = 25,
+             empresaId: str | None = None, tipoProjeto: TipoProjeto | None = None):
+    return fluxo.listar(fluxo.PROJETO,contexto,pagina,tamanhoPagina,{"empresaId":empresaId,"tipoProjeto":tipoProjeto})
+
+
+@rotas.post("/projetos", status_code=201)
+def criarProjeto(entrada: ProjetoEntrada, contexto: Contexto):
+    return fluxo.criarProjeto(entrada,contexto)
+
+
+@rotas.patch("/projetos/{projetoId}")
+def atualizarProjeto(projetoId: str, entrada: ProjetoEdicao, contexto: Contexto):
+    return fluxo.atualizarProjeto(projetoId,entrada,contexto)
+
+
+@rotas.post("/projetos/{projetoId}/marcos", status_code=201)
+def criarMarco(projetoId: str, entrada: MarcoEntrada, contexto: Contexto):
+    return fluxo.criarMarco(projetoId,entrada,contexto)
+
+
+@rotas.patch("/projetos/{projetoId}/marcos/{marcoId}")
+def atualizarMarco(projetoId: str, marcoId: str, entrada: MarcoEdicao, contexto: Contexto):
+    return fluxo.atualizarMarco(projetoId,marcoId,entrada,contexto)
+
+
+@rotas.post("/projetos/{projetoId}/vinculos")
+def vincularRegistro(projetoId: str, entrada: VinculoProjetoEntrada, contexto: Contexto):
+    return fluxo.vincularRegistro(projetoId,entrada,contexto)
+
+
+@rotas.get("/indicadores")
+def indicadores(inicio: DataIso, fim: DataIso, contexto: Contexto):
+    return fluxo.indicadores(inicio.isoformat(),fim.isoformat(),contexto)
 
 
 def configurarCrm(app: FastAPI) -> None:
