@@ -1,3 +1,5 @@
+import { Documentos } from "./features/documentos/Documentos";
+import { Templates } from "./features/documentos/Templates";
 import { Projetos } from "./features/crm/Projetos";
 import { Pipeline } from "./features/crm/Pipeline";
 import { Corporativo } from "./features/corporativo/Corporativo";
@@ -34,6 +36,8 @@ function ConteudoPagina() {
   if (NAVEGACAO.find((item) => item.tela === tela)?.fase)
     return <ModuloPlanejado />;
   switch (tela) {
+    case "files": return <Documentos />;
+    case "templates": return <Templates />;
     case "opportunities": return <Pipeline />;
     case "projects": return <Projetos />;
     case "companies":

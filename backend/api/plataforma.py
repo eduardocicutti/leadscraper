@@ -1,14 +1,18 @@
 import os
 from uuid import uuid4
 
+from backend.api.limite_importacao import LimiteImportacao
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from backend.api.templates import rotas as rotasTemplates
 from backend.api.carteira import rotas as rotasCarteira
-from backend.api.identidade import rotas as rotasIdentidade
+from backend.api.documentos import rotasDocumentos
+from backend.api.identidade import membroAtual, rotas as rotasIdentidade
 from backend.api.tarefas import rotas as rotasTarefas
 from backend.services.identidade import ErroIdentidade
 
@@ -30,9 +34,12 @@ def criarPlataforma() -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
+    plataforma.add_middleware(LimiteImportacao)
     plataforma.include_router(rotasIdentidade)
+    plataforma.include_router(rotasDocumentos(membroAtual))
     plataforma.include_router(rotasTarefas)
     plataforma.include_router(rotasCarteira)
+    plataforma.include_router(rotasTemplates)
 
     @plataforma.exception_handler(ErroIdentidade)
     async def erroIdentidade(pedido: Request, erro: ErroIdentidade):

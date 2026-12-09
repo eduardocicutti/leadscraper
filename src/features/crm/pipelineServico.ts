@@ -32,6 +32,6 @@ export async function listar<T>(recurso:string, pagina:number, validar:(valor:un
   return {itens:data.itens,pagina:data.pagina,total:data.total};
 }
 export async function gravar(caminho:string,entrada:unknown,metodo:"POST"|"PATCH"="POST") {
-  if(modoCorporativo) { await enviar("crm/"+caminho,metodo,entrada); return; }
-  await api.request({url:`/api/v1/crm/${caminho}`,method:metodo,headers:cabecalhos(),data:entrada});
+  if(modoCorporativo) return (await enviar("crm/"+caminho,metodo,entrada)).json() as Promise<unknown>;
+  return (await api.request<unknown>({url:`/api/v1/crm/${caminho}`,method:metodo,headers:cabecalhos(),data:entrada})).data;
 }

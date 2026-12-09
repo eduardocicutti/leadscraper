@@ -8,14 +8,14 @@ import { Paginacao } from "./Pipeline";
 import { listar, gravar, ehProjeto, type Projeto, type Oportunidade } from "./pipelineServico";
 import { formatarDataCivil } from "./formatarDatasCrm";
 
-export function CriarProjeto({oportunidade,concluir}:{oportunidade?:Oportunidade;concluir:()=>void}) {
+export function CriarProjeto({oportunidade,concluir,aoCriar}:{oportunidade?:Oportunidade;concluir:()=>void;aoCriar?:(pasta:import("../documentos/servico").Pasta)=>void}) {
   const [empresa,selecionar]=useState<EmpresaNegociacao|null>(null);
   const [responsavel, definirResponsavel]=useState(oportunidade?.responsavel??"");
   const cache=useQueryClient();
   const salvar=useMutation({mutationFn:(campos:FormData)=>gravar("projetos",{
     empresaId:oportunidade?.empresaId??empresa?.id,oportunidadeId:oportunidade?.id,tipoProjeto:oportunidade?"entrega":"prospeccao",
     nome:campos.get("nome"),escopo:campos.get("escopo"),responsavel:campos.get("responsavel"),prazoData:campos.get("prazo")||null,
-  }),onSuccess:async()=>{await cache.invalidateQueries({queryKey:["crm"]});concluir();}});
+  }),onSuccess:async(resultado)=>{await cache.invalidateQueries({queryKey:["crm"]});await cache.invalidateQueries({queryKey:["documentos","pastas"]});if(aoCriar && ehProjeto(resultado))aoCriar({id:resultado.id,nome:resultado.nome,empresaNome:resultado.empresaNome,servicoPrestado:null,ano:null,tituloPasta:null});concluir();}});
   return <form className="painel crm-formulario" onSubmit={e=>{e.preventDefault();salvar.mutate(new FormData(e.currentTarget));}}>
     <h2>{oportunidade?"Projeto de entrega":"Projeto de prospecção"}</h2>{oportunidade?<p>{oportunidade.empresaNome} · {oportunidade.titulo}</p>:<EmpresaFluxo escolher={item=>{selecionar(item);if(item?.responsavel)definirResponsavel(item.responsavel);}}/>}
     <div className="crm-campos"><label className="campo">Nome do projeto<input name="nome" required maxLength={150}/></label><ResponsavelFluxo valor={responsavel} mudar={definirResponsavel}/><label className="campo">Prazo<input name="prazo" type="date"/></label></div>

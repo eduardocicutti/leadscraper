@@ -9,6 +9,8 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
+from backend.api.limite_importacao import LimiteImportacao
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -25,7 +27,8 @@ from backend.api.schemas import (
     SelectedLeadUpdate,
     SpreadsheetImportRequest,
 )
-from backend.api.crm_routes import configurarCrm
+from backend.api.documentos import rotasDocumentos
+from backend.api.crm_routes import configurarCrm, contextoLocal
 from backend.api.prospeccao_routes import rotas as rotasProspeccao
 from backend.core.logging import logger
 from backend.repositories import database
@@ -59,6 +62,8 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(lifespan=lifespan)
     configurarCrm(app)
+    app.include_router(rotasDocumentos(contextoLocal))
+    app.add_middleware(LimiteImportacao)
     app.include_router(rotasProspeccao)
 
     @app.middleware("http")

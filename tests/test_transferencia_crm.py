@@ -80,6 +80,19 @@ def test_migracao_reenvio_conflito_e_restauracao(tmp_path):
     criarAmostra(arquivo)
     assinatura = hashlib.sha256(arquivo.read_bytes()).digest()
     esperado = {tabela: 1 for tabela in TABELAS_CRM}
+    from io import BytesIO
+    from pypdf import PdfWriter
+    from backend.services.documentos import Biblioteca
+    from backend.api.documentos import UploadDocumento
+    import base64
+    from psycopg.rows import dict_row
+
+    projetoId = str(uuid4())
+    memoria = BytesIO()
+    escritor = PdfWriter()
+    escritor.add_blank_page(width=200,height=200)
+    escritor.write(memoria)
+    assinaturaDocumento = hashlib.sha256(memoria.getvalue()).digest()
     with executarBanco(cluster) as banco:
         for migracao in sorted((RAIZ / "supabase/migrations").glob("*.sql")):
             banco.execute(migracao.read_text(encoding="utf-8"))
@@ -90,6 +103,16 @@ def test_migracao_reenvio_conflito_e_restauracao(tmp_path):
             transferirCrm(arquivo, banco)
         assert banco.execute("SELECT descricao FROM comercial.crm_evento").fetchone() == ("Alteração após importação",)
         banco.execute("UPDATE comercial.crm_evento SET descricao='Origem de teste'")
+        with banco.cursor(row_factory=dict_row) as cursor:
+            membro = cursor.execute("""INSERT INTO comercial.membro ("organizationId",nome,email,cargo,"equipeId")
+                VALUES ('adapti-teste','Assessor','ensaio@example.invalid','presidente','comercial') RETURNING *""").fetchone()
+            cursor.execute("""INSERT INTO comercial.projeto (id,"organizationId","empresaId","responsavelId","tipoProjeto",nome,escopo)
+                SELECT %s,"organizationId",id,%s,'prospeccao','Projeto ensaio','Validação' FROM comercial.crm_empresa""",
+                (projetoId,membro["id"]))
+            with banco.transaction():
+                biblioteca = Biblioteca(cursor,membro,True)
+                documento = biblioteca.salvar(projetoId,UploadDocumento(nomeOriginal="amostra.pdf",conteudoBase64=base64.b64encode(memoria.getvalue()).decode(),
+                    descricao="Relatório sintético",tipoDocumento="Relatório",participantes=[membro["id"]],chaveEnvio=uuid4(),ano=2026,servicoPrestado="Consultoria"))
     restaurado = tmp_path / "restaurado"
     shutil.copytree(cluster, restaurado)
     with executarBanco(restaurado) as banco:
@@ -97,4 +120,9 @@ def test_migracao_reenvio_conflito_e_restauracao(tmp_path):
             assert banco.execute(f"SELECT count(*) FROM comercial.{tabela}").fetchone() == (1,)
         # a repetição confere todos os campos e vínculos do banco restaurado
         assert transferirCrm(arquivo, banco) == esperado
+        with banco.cursor(row_factory=dict_row) as cursor:
+            biblioteca = Biblioteca(cursor,membro,True)
+            recuperados = biblioteca.listar(projetoId,1,"","", "")
+            assert recuperados["itens"] == [documento]
+            assert hashlib.sha256(biblioteca.baixar(documento["id"])["conteudo"]).digest() == assinaturaDocumento
     assert hashlib.sha256(arquivo.read_bytes()).digest() == assinatura

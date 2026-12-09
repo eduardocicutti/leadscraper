@@ -6,6 +6,7 @@ import {
   Handshake,
   CalendarDays,
   FolderClosed,
+  Files,
   History,
   Sheet,
   File,
@@ -26,6 +27,7 @@ export type Tela =
   | "history"
   | "spreadsheets"
   | "files"
+  | "templates"
   | "team"
   | "settings"
   | "about"
@@ -106,11 +108,13 @@ export const NAVEGACAO: ItemNavegacao[] = [
   },
   {
     tela: "files",
-    titulo: "Arquivos",
+    titulo: "Documentos",
     descricao: "Documentos vinculados aos seus clientes e projetos.",
     icone: File,
     grupo: 1,
-    fase: "4 a 6",
+  },
+  {
+    tela: "templates", titulo: "Templates", descricao: "Modelos de proposta e requisitos.", icone: Files, grupo: 1,
   },
   {
     tela: "team",

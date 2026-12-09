@@ -5,3 +5,5 @@ sqlmodel==0.0.27
 SQLAlchemy==2.0.44
 openpyxl==3.1.5
 playwright==1.64.1
+pypdf==7.3.0
+defusedxml==0.7.1

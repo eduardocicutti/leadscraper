@@ -1,3 +1,5 @@
+import { Documentos } from "../documentos/Documentos";
+import { Templates } from "../documentos/Templates";
 import { Pipeline } from "../crm/Pipeline";
 import { Projetos } from "../crm/Projetos";
 import { useEffect, useState } from "react";
@@ -53,8 +55,8 @@ function Area({usuario}:{usuario:string}) {
   return <main className="area-corporativa"><header><div className="marca-corporativa"><LogoAdapti/><h1>Plataforma Comercial</h1></div><Botao onClick={()=>sair.mutate()}>Sair</Botao></header>
     {sair.error && <p role="alert">{motivo(sair.error)}</p>}
     {sessao.isPending?<p role="status">Verificando acesso…</p>:sessao.isError?<div role="alert">{motivo(sessao.error)} <Botao onClick={()=>void sessao.refetch()}>Tentar novamente</Botao></div>:membro && <>
-    <nav aria-label="Navegação comercial">{["Atividades","Oportunidades","Projetos","Equipe","Meu perfil"].map(item=><Botao key={item} aria-current={pagina===item?"page":undefined} variante={pagina===item?"primario":"secundario"} onClick={()=>navegar(item)}>{item}</Botao>)}</nav>
-    {pagina==="Oportunidades"?<Pipeline/>:pagina==="Projetos"?<Projetos/>:pagina==="Meu perfil"?<Perfil membro={membro} atualizar={()=>sessao.refetch()}/>:pagina==="Equipe"?<Equipe membro={membro}/>:<QuadroEquipe membro={membro}/>}</>}
+    <nav aria-label="Navegação comercial">{["Atividades","Oportunidades","Projetos","Documentos","Templates","Equipe","Meu perfil"].map(item=><Botao key={item} aria-current={pagina===item?"page":undefined} variante={pagina===item?"primario":"secundario"} onClick={()=>navegar(item)}>{item}</Botao>)}</nav>
+    {pagina==="Documentos"?<Documentos/>:pagina==="Templates"?<Templates podeRevisar={membro.cargo==="presidente"||membro.cargo==="diretorComercialMarketing"}/>:pagina==="Oportunidades"?<Pipeline/>:pagina==="Projetos"?<Projetos/>:pagina==="Meu perfil"?<Perfil membro={membro} atualizar={()=>sessao.refetch()}/>:pagina==="Equipe"?<Equipe membro={membro}/>:<QuadroEquipe membro={membro}/>}</>}
   </main>;
 }
 function SessaoIsolada({usuario}:{usuario:string}) {

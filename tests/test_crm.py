@@ -479,7 +479,7 @@ def test_migracao_002_faz_backup_da_base_com_crm_anterior(tmp_path, monkeypatch)
         assert conexao.execute("SELECT * FROM crm_empresa").fetchall() == []
     with closing(sqlite3.connect(caminho)) as conexao:
         assert conexao.execute("SELECT versao FROM crm_migration ORDER BY versao").fetchall() == [
-            (1,), (2,), (3,)
+            (1,), (2,), (3,), (4,)
         ]
 
 
