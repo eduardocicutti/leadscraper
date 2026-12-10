@@ -1,10 +1,57 @@
 import { Monitor, RefreshCw, Database, Activity } from "lucide-react";
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { api } from "../../api";
 import { useConexaoLocal } from "../../services/conexao";
 import { useAppStore } from "../../store";
 import { API_URL } from "../../config/produto";
 import { Botao } from "../../components/ui/Botao";
 import { Painel } from "../../components/ui/Painel";
 import { StatusBar } from "../../components/StatusBar";
+
+type Diagnostico = {
+  estado: "desconectado" | "conectado" | "aguardando" | "revogado"; dispositivoId: string | null;
+  nome: string | null; versaoProtocolo: number; pendentes: number; erro: string | null;
+};
+const ROTA = "/api/v1/agente-local";
+const ESTADOS = {
+  desconectado: "Desconectado", conectado: "Conectado", aguardando: "Aguardando conexão", revogado: "Acesso revogado",
+};
+function mensagemErro(falha: unknown) {
+  const detalhe = isAxiosError(falha) ? falha.response?.data?.message ?? falha.response?.data?.detail : null;
+  return typeof detalhe === "string" ? detalhe : "Não foi possível comunicar com o agente deste computador.";
+}
+
+function PareamentoLocal() {
+  const [codigo, definirCodigo] = useState("");
+  const [nome, definirNome] = useState("");
+  const diagnostico = useQuery({
+    queryKey: ["diagnostico-agente"], queryFn: async () => (await api.get<Diagnostico>(ROTA)).data,
+    refetchInterval: 5000, retry: false,
+  });
+  const alterar = useMutation({
+    mutationFn: (acao: "parear" | "desconectar") => api.post(ROTA + "/" + acao, acao === "parear" ? { codigo: codigo.trim(), nome: nome.trim() } : undefined),
+    onSuccess: () => { definirCodigo(""); void diagnostico.refetch(); },
+  });
+  const agente = diagnostico.data;
+  return <Painel titulo="Vínculo com a Plataforma Comercial" icone={Monitor}>
+    {diagnostico.isPending ? <p>Verificando agente…</p> : diagnostico.error ? <p role="alert">{mensagemErro(diagnostico.error)}</p> : agente && <>
+      <p><strong>{ESTADOS[agente.estado]}</strong>{agente.nome && " · " + agente.nome}</p>
+      {agente.erro && <p role="status">{agente.erro}</p>}
+      {agente.dispositivoId && agente.estado !== "revogado" ? <>
+        <p>Lotes a enviar: {agente.pendentes}</p>
+        <Botao carregando={alterar.isPending} onClick={() => alterar.mutate("desconectar")}>Desconectar da plataforma</Botao>
+      </> : <form className="formulario-corporativo" onSubmit={evento => { evento.preventDefault(); alterar.mutate("parear"); }}>
+        <p>Na plataforma, abra Prospecção e gere um código neste computador.</p>
+        <label>Nome deste computador<input required maxLength={80} value={nome} onChange={evento => definirNome(evento.target.value)} /></label>
+        <label>Código de pareamento<input required autoComplete="off" spellCheck={false} value={codigo} onChange={evento => definirCodigo(evento.target.value)} /></label>
+        <Botao type="submit" variante="primario" carregando={alterar.isPending}>Conectar à plataforma</Botao>
+      </form>}
+    </>}
+    {alterar.error && <p role="alert">{mensagemErro(alterar.error)}</p>}
+  </Painel>;
+}
 
 export function AgenteLocal() {
   const conexao = useConexaoLocal();
@@ -13,6 +60,7 @@ export function AgenteLocal() {
   const navegar = useAppStore((estado) => estado.setActiveView);
   return (
     <div className="grade-configuracoes">
+      <PareamentoLocal />
       <Painel titulo="Conexão local" icone={Monitor}>
         <span className="selo">
           {conexao.isPending
@@ -24,10 +72,6 @@ export function AgenteLocal() {
                 : "Banco indisponível"}
         </span>
         <p className="caminho-tecnico">{API_URL}</p>
-        <p className="texto-secundario">
-          O agente conectado ao CRM será entregue na fase 6. Esta tela acompanha
-          o backend local atual.
-        </p>
         <Botao
           icone={RefreshCw}
           carregando={conexao.isFetching}
@@ -48,9 +92,6 @@ export function AgenteLocal() {
         <Botao onClick={() => navegar("search")}>Abrir prospecção</Botao>
       </Painel>
       <Painel titulo="Dados do dispositivo" icone={Database}>
-        <p className="texto-secundario">
-          CPU, memória e heartbeat ainda não são medidos pelo backend atual.
-        </p>
         <Botao onClick={() => navegar("about")}>Ver diagnóstico e backup</Botao>
       </Painel>
     </div>

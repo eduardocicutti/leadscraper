@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from backend.api.agentes import rotas as rotasAgentes
 from backend.api.templates import rotas as rotasTemplates
 from backend.api.carteira import rotas as rotasCarteira
 from backend.api.documentos import rotasDocumentos
@@ -35,6 +36,7 @@ def criarPlataforma() -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
     plataforma.add_middleware(LimiteImportacao)
+    plataforma.include_router(rotasAgentes)
     plataforma.include_router(rotasIdentidade)
     plataforma.include_router(rotasDocumentos(membroAtual))
     plataforma.include_router(rotasTarefas)

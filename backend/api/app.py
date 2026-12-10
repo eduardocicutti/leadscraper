@@ -27,6 +27,8 @@ from backend.api.schemas import (
     SelectedLeadUpdate,
     SpreadsheetImportRequest,
 )
+from backend.api.agente_local import rotas as rotasAgenteLocal
+from backend.services.agente_local import criarAgenteLocal
 from backend.api.documentos import rotasDocumentos
 from backend.api.crm_routes import configurarCrm, contextoLocal
 from backend.api.prospeccao_routes import rotas as rotasProspeccao
@@ -52,10 +54,13 @@ ORIGENS_INTERFACE_LOCAL = (
 async def lifespan(app: FastAPI):
     logger.info("FastAPI lifespan startup triggered")
     database.init_db(os.getenv("DB_PATH", "banco.db"))
+    app.state.agenteLocal = criarAgenteLocal()
+    app.state.agenteLocal.iniciar()
     try:
         yield
     finally:
         logger.info("FastAPI lifespan shutdown triggered")
+        app.state.agenteLocal.encerrar()
         database.close_db()
 
 
@@ -65,6 +70,7 @@ def create_app() -> FastAPI:
     app.include_router(rotasDocumentos(contextoLocal))
     app.add_middleware(LimiteImportacao)
     app.include_router(rotasProspeccao)
+    app.include_router(rotasAgenteLocal)
 
     @app.middleware("http")
     async def conferirOrigemDaEscrita(

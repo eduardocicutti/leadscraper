@@ -92,7 +92,7 @@ def criarMarco(projetoId:UUID,entrada:NovoMarco,membro:Membro):
 def atualizarMarco(projetoId:UUID,marcoId:UUID,entrada:EdicaoMarco,membro:Membro):
     return carteira.salvarMarco(membro,projetoId,entrada,marcoId)
 class VinculoProjeto(Entrada):
-    tipo: Literal["empresa", "atividade"]
+    tipo: Literal["empresa", "atividade", "busca"]
     registroId: UUID
 
 

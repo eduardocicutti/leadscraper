@@ -56,15 +56,27 @@ def test_percurso_corporativo_da_venda_ao_marco(monkeypatch):
                                        (uuid4(), org, membro["id"], membro["id"], "Retorno")).fetchone()["id"]
                 banco.execute('INSERT INTO comercial.concessao ("organizationId","tipoRecurso","recursoId","membroId",permissao) VALUES (%s,%s,%s,%s,%s)',
                               (org,"projeto",prospeccao["id"],visitante["id"],"edicao"))
+                dispositivo = banco.execute('INSERT INTO comercial.dispositivo_agente ("organizationId","membroId",nome,credencial,"provaNavegador") VALUES (%s,%s,%s,%s,%s) RETURNING id',
+                                            (org,membro["id"],"Notebook",org,org)).fetchone()["id"]
+                busca = banco.execute('INSERT INTO comercial.busca_agente ("dispositivoId","chaveEnvio",segmento,municipio,uf,quantidade) VALUES (%s,%s,%s,%s,%s,1) RETURNING id',
+                                      (dispositivo,org,"Padarias","Vitória","ES")).fetchone()["id"]
+            buscaVinculada = {"tipo":"busca","registroId":str(busca)}
+            resposta = cliente.post(rota,json=buscaVinculada)
+            assert resposta.status_code == 200, resposta.text
+            assert {**buscaVinculada,"nome":"Padarias · Vitória · ES"} in resposta.json()["vinculos"]
+            assert cliente.post(rota,json=buscaVinculada).json()["version"] == resposta.json()["version"]
             tarefaVinculada = {"tipo":"atividade","registroId":str(tarefa)}
             assert cliente.post(rota,json=tarefaVinculada).status_code == 200
             aplicativo.dependency_overrides[membroAtual] = lambda: visitante
             visiveis = cliente.get(raiz+"/projetos").json()["itens"]
             assert len(visiveis) == 1 and visiveis[0]["vinculos"] == []
+            assert cliente.post(rota,json=buscaVinculada).status_code == 404
             assert cliente.post(rota,json=tarefaVinculada).status_code == 404
             assert cliente.post(rota,json=vinculo).status_code == 404
     finally:
         with conectar() as banco:
             banco.execute('DELETE FROM comercial.marco WHERE "projetoId" IN (SELECT id FROM comercial.projeto WHERE "organizationId"=%s)',(org,))
-            for tabela in ("concessao","projeto","tarefa","oportunidade","crm_evento","crm_lead","crm_empresa","auditoria","membro"):
+            banco.execute('DELETE FROM comercial.projeto_busca WHERE "projetoId" IN (SELECT id FROM comercial.projeto WHERE "organizationId"=%s)',(org,))
+            banco.execute('DELETE FROM comercial.busca_agente WHERE "dispositivoId" IN (SELECT id FROM comercial.dispositivo_agente WHERE "organizationId"=%s)',(org,))
+            for tabela in ("dispositivo_agente","concessao","projeto","tarefa","oportunidade","crm_evento","crm_lead","crm_empresa","auditoria","membro"):
                 banco.execute(f'DELETE FROM comercial.{tabela} WHERE "organizationId"=%s',(org,))

@@ -5,6 +5,11 @@ from fastapi import HTTPException
 from backend.services.identidade import auditar
 from backend.services.tarefas import CONSULTA_QUADRO, obterTarefa, ESCOPO_GESTAO, conferirResponsavel, conexaoAtiva
 
+CONSULTA_BUSCA = """SELECT busca.id, concat_ws(' · ', busca.segmento, busca.municipio, busca.uf) AS nome
+    FROM comercial.busca_agente busca JOIN comercial.dispositivo_agente dispositivo ON dispositivo.id=busca."dispositivoId"
+    WHERE dispositivo."membroId"=%s"""
+
+
 DETALHES = {
     "oportunidade": 'recurso.titulo,recurso.etapa,recurso."dataFechamento",recurso."motivoPerda",CASE WHEN ' + ESCOPO_GESTAO + ' THEN recurso."valorCentavos" END AS "valorCentavos"',
     "projeto": 'recurso.nome,recurso.escopo,recurso."tipoProjeto",recurso."oportunidadeId",recurso.situacao,recurso."prazoData"',
@@ -48,6 +53,7 @@ def anexarDetalhes(banco,membro,projetos):
             indice[marco["projetoId"]]["marcos"].append(marco)
 
         fontes = (
+            ("busca", "projeto_busca", "buscaId", "nome", CONSULTA_BUSCA),
             ("empresa", "projeto_empresa", "empresaId", "nome", CONSULTA_EMPRESA),
             ("atividade", "projeto_tarefa", "tarefaId", "titulo", CONSULTA_QUADRO),
         )
@@ -186,6 +192,10 @@ def vincularRegistro(membro, projetoId, entrada):
         if entrada.tipo == "empresa":
             conferirEmpresa(banco, membro, entrada.registroId)
             tabela, campo = "projeto_empresa", "empresaId"
+        elif entrada.tipo == "busca":
+            if not banco.execute(CONSULTA_BUSCA + " AND busca.id=%s", (membro["id"], entrada.registroId)).fetchone():
+                raise HTTPException(404, "Busca não encontrada.")
+            tabela, campo = "projeto_busca", "buscaId"
         else:
             obterTarefa(banco, membro, entrada.registroId)
             tabela, campo = "projeto_tarefa", "tarefaId"
