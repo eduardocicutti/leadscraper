@@ -3,8 +3,11 @@ import io
 from pathlib import Path
 from typing import Any
 from unicodedata import combining, normalize
+from xml.etree.ElementTree import ParseError
+from zipfile import BadZipFile, ZipFile
 
 from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
 
 from backend.domain.scoring import classify_porte, score_lead
 from backend.domain.whatsapp import build_whatsapp_link, phone_digits
@@ -173,16 +176,40 @@ def _rows_from_csv(content: bytes, suffix: str) -> list[list[Any]]:
 
 
 def _rows_from_workbook(content: bytes) -> list[list[Any]]:
-    workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    sheet = workbook.active
-    return [list(row) for row in sheet.iter_rows(values_only=True)]
+    try:
+        with ZipFile(io.BytesIO(content)) as pacote:
+            partes = pacote.infolist()
+            if len(partes) > 4096 or sum(parte.file_size for parte in partes) > 64 * 1024 * 1024:
+                raise ValueError("A planilha excede o limite de conteúdo descompactado.")
+        workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True, keep_links=False)
+        try:
+            planilha = workbook.active
+            if (planilha.max_row or 0) * (planilha.max_column or 0) > 1_000_000:
+                raise ValueError("A planilha excede o limite de 1 milhão de células.")
+            linhas = []
+            celulas = 0
+            for linha in planilha.iter_rows(values_only=True):
+                celulas += len(linha) or 1
+                if celulas > 1_000_000:
+                    raise ValueError("A planilha excede o limite de 1 milhão de células.")
+                linhas.append(list(linha))
+            return linhas
+        finally:
+            workbook.close()
+    except (BadZipFile, InvalidFileException, KeyError, ParseError) as exc:
+        raise ValueError("Não foi possível ler a planilha. Confira se é um arquivo Excel válido.") from exc
 
 
 def parse_leads_spreadsheet(
     filename: str,
     content: bytes,
     fallback_prospectador: str = "",
+    mapeamento: dict[int, str] | None = None,
+    *,
+    previa: bool = False,
 ) -> tuple[list[dict], dict]:
+    if len(content) > 8 * 1024 * 1024:
+        raise ValueError("Escolha um arquivo de até 8 MB.")
     suffix = Path(filename).suffix.lower()
     if suffix in {".csv", ".tsv"}:
         rows = _rows_from_csv(content, suffix)
@@ -202,7 +229,15 @@ def parse_leads_spreadsheet(
         if len(candidate) > len(mapping):
             header_index = index
             mapping = candidate
-    if not mapping:
+    if mapeamento is not None:
+        largura = max(map(len, rows[header_index:]))
+        if any(indice < 0 or indice >= largura or campo not in COLUMN_ALIASES
+               for indice, campo in mapeamento.items()):
+            raise ValueError("O mapeamento contém uma coluna ou campo inválido.")
+        if "nome" not in mapeamento.values():
+            raise ValueError("Selecione a coluna com o nome da empresa.")
+        mapping = mapeamento
+    if not mapping and not previa:
         raise ValueError("Não encontrei cabeçalhos reconhecíveis na planilha.")
 
     leads = [
@@ -210,7 +245,15 @@ def parse_leads_spreadsheet(
         for row in rows[header_index + 1 :]
     ]
     leads = [lead for lead in leads if lead.get("nome") or lead.get("telefone")]
-    return leads, {
+    meta = {
         "rows_read": max(len(rows) - header_index - 1, 0),
         "columns_detected": sorted(set(mapping.values())),
     }
+    if previa:
+        cabecalhos = rows[header_index]
+        meta["colunas"] = [
+            {"indice": indice, "titulo": _clean(cabecalhos[indice])[:120]
+             if indice < len(cabecalhos) else "", "campo": mapping.get(indice, "")}
+            for indice in range(max(map(len, rows[header_index:])))
+        ]
+    return leads, meta

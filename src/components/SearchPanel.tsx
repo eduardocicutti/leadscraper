@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Database, Layers, MapPin, Play, Search, UserRound } from "lucide-react";
+import { Building2, Layers, MapPin, Play, Search, UserRound } from "lucide-react";
 import { MapaUfs } from "../features/prospeccao/MapaUfs";
 import { SeletorMunicipio } from "../features/prospeccao/SeletorMunicipio";
 import { UNIDADES_FEDERATIVAS, type UnidadeFederativa } from "../features/prospeccao/unidadesFederativas";
@@ -13,6 +13,7 @@ import {
 } from "../services/prospeccao";
 import { useAppStore } from "../store";
 import { Botao } from "./ui/Botao";
+import "../features/prospeccao/prospeccao.css";
 
 const PROSPECTADORES = ["Eduardo", "Murilo", "Sofia", "Ydian", "Gabriel"];
 const SEGMENTOS = [
@@ -44,7 +45,7 @@ export function SearchPanel() {
   const [revisao, alterarRevisao] = useState<RevisaoProspeccao | null>(null);
   const [erro, alterarErro] = useState("");
   const tituloRevisao = useRef<HTMLHeadingElement>(null);
-  const botaoRevisar = useRef<HTMLButtonElement>(null);
+  const rodape = useRef<HTMLElement>(null);
   const enviando = useRef(false);
   const cliente = useQueryClient();
   const catalogo = useQuery({
@@ -111,7 +112,7 @@ export function SearchPanel() {
   function voltarEdicao() {
     alterarRevisao(null);
     alterarErro("");
-    requestAnimationFrame(() => botaoRevisar.current?.focus());
+    requestAnimationFrame(() => rodape.current?.querySelector("button")?.focus());
   }
 
   async function confirmarExtracao() {
@@ -140,15 +141,16 @@ export function SearchPanel() {
     <form className="painel formulario-prospeccao" onSubmit={revisarExtracao}>
       <div className="fonte-atual">
         <Search size={18} aria-hidden="true" />
+        <span>Fonte da busca</span>
         <strong>Google Maps</strong>
-        <span className="selo">Fonte atual</span>
       </div>
-      <fieldset disabled={!estaEditavel}>
+      <fieldset className="prospeccao-localizacao" disabled={!estaEditavel}>
         <legend>
           <MapPin size={19} aria-hidden="true" />
           Localização
         </legend>
-        <label className="campo">
+        <div className="prospeccao-campos-localizacao">
+          <label className="campo">
           Estado
           <select
             value={uf}
@@ -167,7 +169,8 @@ export function SearchPanel() {
           selecionado={municipio}
           desabilitado={!estaEditavel || !catalogo.data?.itens.length}
           selecionar={alterarMunicipio}
-        />
+          />
+        </div>
         {catalogo.isPending && <p className="ajuda-campo" role="status">Carregando municípios…</p>}
         {catalogo.isError && (
           <div className="ajuda-campo" role="alert">
@@ -202,7 +205,7 @@ export function SearchPanel() {
         )}
       </fieldset>
       <MapaUfs selecionada={unidade} desabilitado={!estaEditavel} selecionar={selecionarUf} />
-      <fieldset disabled={!estaEditavel}>
+      <fieldset className="prospeccao-segmento" disabled={!estaEditavel}>
         <legend>
           <Building2 size={19} aria-hidden="true" />
           Segmento
@@ -230,7 +233,7 @@ export function SearchPanel() {
           ))}
         </div>
       </fieldset>
-      <fieldset disabled={!estaEditavel}>
+      <fieldset className="prospeccao-quantidades" disabled={!estaEditavel}>
         <legend>
           <Layers size={19} aria-hidden="true" />
           Quantidade
@@ -247,7 +250,8 @@ export function SearchPanel() {
             </button>
           ))}
         </div>
-        <label className="campo">
+        <div className="prospeccao-campos-quantidade">
+          <label className="campo">
           Quantidade personalizada
           <input
             type="number"
@@ -272,9 +276,10 @@ export function SearchPanel() {
           <span>{QUANTIDADE_MINIMA}</span>
           <span>{QUANTIDADE_MAXIMA}</span>
         </div>
+        </div>
         <p className="ajuda-campo">O total encontrado depende da região e do segmento.</p>
       </fieldset>
-      <fieldset disabled={!estaEditavel}>
+      <fieldset className="prospeccao-responsavel" disabled={!estaEditavel}>
         <legend>
           <UserRound size={19} aria-hidden="true" />
           Responsável
@@ -292,10 +297,7 @@ export function SearchPanel() {
         </label>
         <p className="ajuda-campo">Atribuição local.</p>
       </fieldset>
-      <div className="resumo-fonte">
-        <Database size={18} aria-hidden="true" />
-        <span>Extração e armazenamento neste computador</span>
-      </div>
+      <footer className="prospeccao-rodape" ref={rodape}>
       {erro && <p className="erro-formulario" role="alert">{erro}</p>}
       {revisao ? (
         <section className="revisao-prospeccao" aria-labelledby="titulo-revisao-prospeccao">
@@ -304,6 +306,7 @@ export function SearchPanel() {
             <div><dt>Localização</dt><dd>{revisao.cidade} · {revisao.parametros.estado}</dd></div>
             <div><dt>Segmento</dt><dd>{revisao.parametros.segmento}</dd></div>
             <div><dt>Quantidade solicitada</dt><dd>{revisao.parametros.max_results}</dd></div>
+            <div><dt>Responsável</dt><dd>{revisao.parametros.prospectador}</dd></div>
           </dl>
           <div className="acoes">
             <Botao disabled={estaExecutando} onClick={voltarEdicao}>Voltar e editar</Botao>
@@ -328,6 +331,7 @@ export function SearchPanel() {
           {estaExecutando ? "Extração em andamento…" : "Revisar extração"}
         </Botao>
       )}
+      </footer>
     </form>
   );
 }

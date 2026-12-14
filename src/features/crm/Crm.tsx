@@ -7,12 +7,13 @@ import { formatarDataCivil, formatarInstanteCrm } from "./formatarDatasCrm";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
-  Building2,
   CalendarDays,
+  UsersRound,
   Plus,
   Search,
-  UsersRound,
 } from "lucide-react";
+import { IndicadoresComerciais, ModalComercial, ModosComerciais } from "../../components/ui/Comercial";
+import "./carteiraVisual.css";
 import { Botao } from "../../components/ui/Botao";
 import { useAppStore } from "../../store";
 import {
@@ -114,6 +115,7 @@ function FormularioEmpresa({
     candidatas.length > 0 &&
     candidatas.every((candidata) => candidata.somenteTelefone);
   async function salvar(confirmarTelefoneCompartilhado = false) {
+    if (salvando) return;
     definirErro("");
     definirCandidatas([]);
     definirSalvando(true);
@@ -140,9 +142,8 @@ function FormularioEmpresa({
       definirSalvando(false);
     }
   }
-  return (
-    <section className="painel crm-formulario">
-      <h2>{empresa ? "Editar empresa" : "Nova empresa"}</h2>
+  const formulario = (
+    <div className="crm-formulario">
       <p>
         O cadastro não registra uma abordagem. Telefones ficam vinculados aos
         contatos.
@@ -226,8 +227,10 @@ function FormularioEmpresa({
           <Botao onClick={cancelar}>Cancelar</Botao>
         </div>
       </form>
-    </section>
+    </div>
   );
+  const titulo = empresa ? "Editar empresa" : "Nova empresa";
+  return <ModalComercial titulo={titulo} ocupado={salvando} fechar={cancelar} filhos={formulario}/>;
 }
 
 function FormularioContato({
@@ -774,6 +777,7 @@ export function Crm({ modo }: { modo: Modo }) {
     day: "2-digit",
   }).format(new Date());
   const [criando, definirCriando] = useState(false);
+  const [quadro, definirQuadro] = useState(true);
   const empresaId = useAppStore((estado) => estado.empresaSelecionadaId);
   const definirEmpresaId = useAppStore(
     (estado) => estado.definirEmpresaSelecionada,
@@ -823,52 +827,28 @@ export function Crm({ modo }: { modo: Modo }) {
         voltar={() => definirEmpresaId(null)}
       />
     );
-  if (criando && modo === "empresas")
-    return (
-      <FormularioEmpresa
-        cancelar={() => definirCriando(false)}
-        concluir={(id) => {
-          definirCriando(false);
-          definirEmpresaId(id);
-          void cliente.invalidateQueries({ queryKey: ["crm"] });
-        }}
-      />
-    );
   const titulo =
     modo === "empresas"
       ? "Empresas"
       : modo === "contatos"
         ? "Contatos"
         : "Atividades";
-  const Icone =
-    modo === "empresas"
-      ? Building2
-      : modo === "contatos"
-        ? UsersRound
-        : CalendarDays;
   return (
-    <div className="crm-espaco">
-      <div className="crm-resumo">
-        <div>
-          <p>
-            {modo === "empresas"
-              ? "Cadastre empresas, consulte contatos e acompanhe o relacionamento."
-              : modo === "contatos"
-                ? "Pessoas e canais de contato vinculados às empresas."
-                : "Abra o cadastro da empresa para registrar ou editar uma atividade."}
-          </p>
+    <div className="crm-espaco carteira-visual">
+      {modo === "atividades" ? (
+        <div className="carteira-barra">
+          <ModosComerciais grade={quadro} alterar={definirQuadro} rotuloGrade="Quadro"/>
         </div>
-        {modo === "empresas" && (
-          <Botao
-            variante="primario"
-            icone={Plus}
-            onClick={() => definirCriando(true)}
-          >
-            Nova empresa
-          </Botao>
-        )}
-      </div>
-      <section className="painel crm-formulario">
+      ) : (
+        <div className="carteira-barra">
+          {consulta.data && <IndicadoresComerciais itens={[{
+            rotulo:temFiltro ? `${titulo} nos filtros` : `Total de ${titulo.toLowerCase()}`,
+            valor:consulta.data.total,
+          }]}/>}
+          {modo==="empresas" && <Botao variante="primario" icone={Plus} onClick={()=>definirCriando(true)}>Nova empresa</Botao>}
+        </div>
+      )}
+      <section className="painel crm-formulario carteira-filtros" aria-label={`Filtros de ${titulo.toLowerCase()}`}>
         <div className="crm-filtros">
           <label className="campo">
             <span>
@@ -1008,13 +988,10 @@ export function Crm({ modo }: { modo: Modo }) {
         <QuadroAtividades
           filtros={{ busca: termo, prazo, dataReferencia, tipo, responsavel }}
           situacao={situacao}
+          modoLista={!quadro}
           abrirEmpresa={definirEmpresaId}
         />
-      ) : <section className="painel crm-formulario">
-        <h2>
-          <Icone size={22} aria-hidden="true" /> {titulo}{" "}
-          {consulta.data && <span className="selo">{consulta.data.total}</span>}
-        </h2>
+      ) : <section className="painel crm-formulario carteira-listagem" aria-label={`Lista de ${titulo.toLowerCase()}`}>
         {consulta.isPending ? (
           <p role="status">Carregando registros…</p>
         ) : consulta.isError ? (
@@ -1026,7 +1003,7 @@ export function Crm({ modo }: { modo: Modo }) {
           </div>
         ) : (
           <>
-            <div className="crm-tabela">
+            <div className="crm-tabela" tabIndex={0} role="region" aria-label={`Tabela de ${titulo.toLowerCase()}`}>
               <table>
                 <caption className="sr-only">
                   Lista de {titulo.toLowerCase()}
@@ -1045,9 +1022,7 @@ export function Crm({ modo }: { modo: Modo }) {
                   {consulta.data?.itens.map((item) => (
                     <tr key={item.id}>
                       <td>
-                        <strong>
-                          {item.nome}
-                        </strong>
+                        <strong>{item.nome}</strong>
                         {"segmento" in item && <small>{item.segmento}</small>}
                       </td>
                       <td>
@@ -1089,7 +1064,7 @@ export function Crm({ modo }: { modo: Modo }) {
                     : "Nenhuma empresa cadastrada."}
               </p>
             )}
-            <div className="crm-resumo">
+            {consulta.data && consulta.data.total > consulta.data.tamanho && <div className="crm-resumo">
               <span>
                 Página {pagina} de {Math.max(1, Math.ceil((consulta.data?.total ?? 0) / (consulta.data?.tamanho ?? 25)))}
               </span>
@@ -1101,16 +1076,26 @@ export function Crm({ modo }: { modo: Modo }) {
                   Anterior
                 </Botao>
                 <Botao
-                  disabled={pagina * 25 >= (consulta.data?.total ?? 0)}
+                  disabled={pagina * (consulta.data?.tamanho ?? 25) >= (consulta.data?.total ?? 0)}
                   onClick={() => definirPagina(pagina + 1)}
                 >
                   Próxima
                 </Botao>
               </div>
-            </div>
+            </div>}
           </>
         )}
       </section>}
+      {criando && modo === "empresas" && (
+      <FormularioEmpresa
+        cancelar={() => definirCriando(false)}
+        concluir={(id) => {
+          definirCriando(false);
+          definirEmpresaId(id);
+          void cliente.invalidateQueries({ queryKey: ["crm"] });
+        }}
+      />
+      )}
     </div>
   );
 }

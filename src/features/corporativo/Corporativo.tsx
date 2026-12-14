@@ -5,11 +5,12 @@ import { Pipeline } from "../crm/Pipeline";
 import { Projetos } from "../crm/Projetos";
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
-import { cliente, consultar, enviar, motivo, padrao, requisicao, type Membro, type Preferencias } from "./servico";
+import { cliente, consultar, enviar, motivo, padrao, podeGerirCompartilhamentos, requisicao, type Membro, type Preferencias } from "./servico";
 import { Botao } from "../../components/ui/Botao";
 import { LogoAdapti } from "../../components/ui/LogoAdapti";
 import { QuadroEquipe } from "./QuadroEquipe";
 import { Equipe } from "./Equipe";
+import { Acesso } from "./Acesso";
 import "./corporativo.css";
 
 function Perfil({membro, atualizar}: {membro:Membro; atualizar:()=>Promise<unknown>}) {
@@ -29,21 +30,26 @@ function Perfil({membro, atualizar}: {membro:Membro; atualizar:()=>Promise<unkno
     if(foto) {await requisicao("perfil/foto",{method:"PUT",body:foto,headers:{"Content-Type":foto.type}}); definirFoto(null); await imagem.refetch();}
     await atualizar();
   }});
-  return <form className="painel formulario-corporativo" onSubmit={e=>{e.preventDefault();salvar.mutate();}}>
-    <h2>Meu perfil</h2><p>{membro.email}</p>
+  return <form className="painel formulario-corporativo perfil-corporativo" onSubmit={e=>{e.preventDefault();salvar.mutate();}}>
+    <div className="perfil-intro"><h2>Meu perfil</h2><p>{membro.email}</p></div>
     {urlFoto && <img className="foto-perfil" src={urlFoto} alt="Foto do perfil"/>}
     {imagem.error && <p role="alert">{motivo(imagem.error)}</p>}
-    <label>Nome<input required maxLength={120} value={nome} onChange={e=>definirNome(e.target.value)}/></label>
-    <label>Foto (até 2 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>definirFoto(e.target.files?.[0]??null)}/></label>
-    <label>Tema<select value={preferencias.tema} onChange={e=>definirPreferencias({...preferencias,tema:e.target.value==="claro"?"claro":"escuro"})}><option value="escuro">Escuro</option><option value="claro">Claro</option></select></label>
-    <label>Densidade<select value={preferencias.densidade} onChange={e=>definirPreferencias({...preferencias,densidade:e.target.value==="compacta"?"compacta":"confortavel"})}><option value="confortavel">Confortável</option><option value="compacta">Compacta</option></select></label>
-    <label>Fonte ({preferencias.escalaFonte}%)<input type="range" min="100" max="125" value={preferencias.escalaFonte} onChange={e=>definirPreferencias({...preferencias,escalaFonte:Number(e.target.value)})}/></label>
-    <Botao type="submit" carregando={salvar.isPending}>Salvar perfil</Botao>
+    <label className="campo">Nome<input required maxLength={120} value={nome} onChange={e=>definirNome(e.target.value)}/></label>
+    <label className="campo">Foto (até 2 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>definirFoto(e.target.files?.[0]??null)}/></label>
+    <label className="campo">Tema<select value={preferencias.tema} onChange={e=>definirPreferencias({...preferencias,tema:e.target.value==="claro"?"claro":"escuro"})}><option value="escuro">Escuro</option><option value="claro">Claro</option></select></label>
+    <label className="campo">Densidade<select value={preferencias.densidade} onChange={e=>definirPreferencias({...preferencias,densidade:e.target.value==="compacta"?"compacta":"confortavel"})}><option value="confortavel">Confortável</option><option value="compacta">Compacta</option></select></label>
+    <label className="campo">Fonte ({preferencias.escalaFonte}%)<input type="range" min="100" max="125" value={preferencias.escalaFonte} onChange={e=>definirPreferencias({...preferencias,escalaFonte:Number(e.target.value)})}/></label>
+    <Botao type="submit" variante="primario" carregando={salvar.isPending}>Salvar perfil</Botao>
     {salvar.error && <p role="alert">{motivo(salvar.error)}</p>}{salvar.isSuccess && <p role="status">Perfil salvo.</p>}
   </form>;
 }
 function Area({usuario}:{usuario:string}) {
-  const [pagina, navegar] = useState("Atividades");
+  const [pagina, definirPagina] = useState("Atividades");
+  const [projetoContextual, definirProjetoContextual] = useState<string>();
+  function navegar(destino:string, projetoId?:string) {
+    definirProjetoContextual(projetoId);
+    definirPagina(destino);
+  }
   const sessao = useQuery({queryKey:["membro",usuario],queryFn:()=>consultar<Membro>("sessao"), retry:false, refetchInterval:30000});
   const membro = sessao.data;
   useEffect(()=>{
@@ -57,7 +63,7 @@ function Area({usuario}:{usuario:string}) {
     {sair.error && <p role="alert">{motivo(sair.error)}</p>}
     {sessao.isPending?<p role="status">Verificando acesso…</p>:sessao.isError?<div role="alert">{motivo(sessao.error)} <Botao onClick={()=>void sessao.refetch()}>Tentar novamente</Botao></div>:membro && <>
     <nav aria-label="Navegação comercial">{["Atividades","Prospecção","Oportunidades","Projetos","Documentos","Templates","Equipe","Meu perfil"].map(item=><Botao key={item} aria-current={pagina===item?"page":undefined} variante={pagina===item?"primario":"secundario"} onClick={()=>navegar(item)}>{item}</Botao>)}</nav>
-    {pagina==="Prospecção"?<ProspeccaoCorporativa membro={membro}/>:pagina==="Documentos"?<Documentos/>:pagina==="Templates"?<Templates podeRevisar={membro.cargo==="presidente"||membro.cargo==="diretorComercialMarketing"}/>:pagina==="Oportunidades"?<Pipeline/>:pagina==="Projetos"?<Projetos/>:pagina==="Meu perfil"?<Perfil membro={membro} atualizar={()=>sessao.refetch()}/>:pagina==="Equipe"?<Equipe membro={membro}/>:<QuadroEquipe membro={membro}/>}</>}
+    {pagina==="Prospecção"?<ProspeccaoCorporativa membro={membro}/>:pagina==="Documentos"?<Documentos projetoInicial={projetoContextual} abrirProjeto={id=>navegar("Projetos",id)}/>:pagina==="Templates"?<Templates podeRevisar={podeGerirCompartilhamentos(membro)}/>:pagina==="Oportunidades"?<Pipeline/>:pagina==="Projetos"?<Projetos projetoInicial={projetoContextual} abrirDocumentos={id=>navegar("Documentos",id)}/>:pagina==="Meu perfil"?<Perfil membro={membro} atualizar={()=>sessao.refetch()}/>:pagina==="Equipe"?<Equipe membro={membro}/>:<QuadroEquipe membro={membro}/>}</>}
   </main>;
 }
 function SessaoIsolada({usuario}:{usuario:string}) {
@@ -65,20 +71,65 @@ function SessaoIsolada({usuario}:{usuario:string}) {
   useEffect(()=>()=>consultas.clear(),[consultas]);
   return <QueryClientProvider client={consultas}><Area usuario={usuario}/></QueryClientProvider>;
 }
+let trocaPendente: ReturnType<NonNullable<typeof cliente>["auth"]["exchangeCodeForSession"]> | undefined;
+
 export function Corporativo() {
+  const [retorno] = useState(()=>new URLSearchParams(window.location.search));
+  const codigo = retorno.get("code");
   const [usuario, definirUsuario] = useState<string|null|undefined>(undefined);
-  const [erro, definirErro] = useState("");
-  useEffect(()=> {
-    if(!cliente) return;
-    const {data} = cliente.auth.onAuthStateChange((_evento,sessao)=>definirUsuario(sessao?.user.id??null));
-    return ()=>data.subscription.unsubscribe();
-  },[]);
-  const login=useMutation({mutationFn:async()=>{
-    const resultado=await cliente?.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin+window.location.pathname}});
-    if(resultado?.error) throw resultado.error;
-  },onError:e=>definirErro(motivo(e))});
-  if(usuario) return <SessaoIsolada key={usuario} usuario={usuario}/>;
-  return <main className="acesso-corporativo"><section className="painel"><LogoAdapti/><h1>Plataforma Comercial</h1>
-    {!cliente?<p role="alert">A configuração de acesso corporativo está incompleta.</p>:usuario===undefined?<p role="status">Carregando sessão…</p>:<><p>Entre com sua conta da Adapti para acessar as atividades da equipe.</p><Botao variante="primario" carregando={login.isPending} onClick={()=>login.mutate()}>Entrar com Google</Botao></>}
-    {erro && <p role="alert">{erro}</p>}</section></main>;
+  const [processando, definirProcessando] = useState(Boolean(codigo));
+  const [erroRetorno, definirErroRetorno] = useState("");
+  const [recuperacao, definirRecuperacao] = useState(()=>retorno.get("recuperar")==="1");
+  const [autorizouRecuperacao, autorizarRecuperacao] = useState(false);
+
+  useEffect(()=>{
+    const auth = cliente?.auth;
+    if (!auth) return;
+    let vigente = true;
+    const {data} = auth.onAuthStateChange((evento, sessao)=>{
+      if (evento === "PASSWORD_RECOVERY") {
+        definirRecuperacao(true);
+        autorizarRecuperacao(Boolean(sessao));
+      }
+      if (evento === "SIGNED_OUT") autorizarRecuperacao(false);
+      definirUsuario(sessao?.user.id ?? null);
+    });
+    if (codigo) {
+      trocaPendente ??= auth.exchangeCodeForSession(codigo);
+      void trocaPendente.then(({data:conta,error})=>{
+        if (!vigente) return;
+        if (error || !conta.session) {
+          definirErroRetorno("O link de acesso expirou ou foi aberto em outro navegador.");
+        } else if ("redirectType" in conta && ["PASSWORD_RECOVERY","recovery"].includes(String(conta.redirectType))) {
+          definirRecuperacao(true);
+          autorizarRecuperacao(true);
+        }
+      }).catch(()=>{
+        if (vigente) definirErroRetorno("Não foi possível verificar o link de acesso.");
+      }).finally(()=>{
+        if (!vigente) return;
+        const url = new URL(window.location.href);
+        url.searchParams.delete("code");
+        window.history.replaceState(null, "", url);
+        trocaPendente = undefined;
+        definirProcessando(false);
+      });
+    }
+    return ()=>{
+      vigente = false;
+      data.subscription.unsubscribe();
+    };
+  },[codigo]);
+
+  function sairDaRecuperacao() {
+    definirUsuario(null);
+    autorizarRecuperacao(false);
+    definirRecuperacao(false);
+    definirErroRetorno("");
+    window.history.replaceState(null, "", window.location.pathname);
+  }
+
+  if (usuario && !recuperacao && !processando) return <SessaoIsolada key={usuario} usuario={usuario}/>;
+  return <Acesso esperando={usuario===undefined || processando} recuperacao={recuperacao}
+    autorizouRecuperacao={autorizouRecuperacao} erroRetorno={erroRetorno} sairDaRecuperacao={sairDaRecuperacao}/>;
 }

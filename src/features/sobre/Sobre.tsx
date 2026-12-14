@@ -23,6 +23,7 @@ import { useConexaoLocal } from "../../services/conexao";
 import { Painel } from "../../components/ui/Painel";
 import { Botao } from "../../components/ui/Botao";
 import { LogoAdapti } from "../../components/ui/LogoAdapti";
+import "../../components/ui/suporte-local.css";
 
 export function Sobre() {
   const cache = useQueryClient();
@@ -111,13 +112,13 @@ export function Sobre() {
       restauracao.mutate(arquivo);
   }
   return (
-    <div className="grade-sobre">
+    <div className="grade-sobre diagnostico-local">
       <Painel className="apresentacao-produto">
         <LogoAdapti />
         <div>
           <div className="linha-titulo">
             <h2>{PRODUTO.nome}</h2>
-            <span className="selo">v{APP_VERSION}</span>
+            <span className="suporte-local-status">v{APP_VERSION}</span>
           </div>
           <p className="texto-secundario">
             Desenvolvido por Eduardo · {PRODUTO.organizacao}
@@ -138,7 +139,7 @@ export function Sobre() {
         </a>
       </Painel>
       <Painel titulo="Backend local" icone={HardDrive}>
-        <span className="selo">
+        <span className="suporte-local-status" data-estado={conexao.data?.db_ready ? "conectado" : "aguardando"}>
           {conexao.isPending
             ? "Verificando"
             : conexao.isError
@@ -165,13 +166,12 @@ export function Sobre() {
             "Caminho disponível após carregar o diagnóstico."}
         </p>
         <p className="texto-secundario">
-          Leads, mensagens e histórico ficam no SQLite local. A identidade
-          técnica do aplicativo e o diretório original foram preservados.
+          Leads, mensagens e histórico ficam armazenados no SQLite deste computador.
         </p>
       </Painel>
       <Painel titulo="Diagnóstico do sistema" icone={Database}>
         {diagnostico.isPending ? (
-          <p>Carregando diagnóstico…</p>
+          <p role="status">Carregando diagnóstico…</p>
         ) : diagnostico.isError ? (
           <p role="alert">
             Diagnóstico indisponível. Inicie o backend e tente novamente.
@@ -196,7 +196,6 @@ export function Sobre() {
                 <dd>{diagnostico.data.integrity_check}</dd>
               </div>
             </dl>
-            <p className="caminho-tecnico">{diagnostico.data.db_path}</p>
           </>
         )}
         <Botao

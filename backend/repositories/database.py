@@ -17,7 +17,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from backend.core.logging import logger
 from backend.repositories.migracoes import MIGRACOES, aplicarMigracoes, lerMigracao
-from backend.domain.models import AppSetting, Lead, SearchHistory, SelectedLead
+from backend.domain.models import AppSetting, Lead, OperacaoPlanilha, SearchHistory, SelectedLead
 from backend.domain.whatsapp import (
     DEFAULT_MESSAGE_TEMPLATE,
     build_whatsapp_link,
@@ -830,7 +830,35 @@ def add_selected_leads(leads: list[dict]) -> list[dict]:
             return [selected_lead_to_dict(record) for record in saved]
 
 
-def import_selected_leads(leads: list[dict]) -> dict:
+def _duplicado_de_importacao(leads: list[SelectedLead], candidato: dict):
+    for lead in leads:
+        motivo = _selected_duplicate_reason(candidato, lead)
+        if motivo:
+            return lead, motivo
+    return None, None
+
+
+def prever_importacao_planilha(leads: list[dict], linhas_lidas: int) -> dict:
+    ensure_db_ready()
+    with Session(engine) as session:
+        existentes = list(session.exec(select(SelectedLead)))
+    validos = duplicados = 0
+    for lead in leads:
+        nome = (lead.get("nome") or "").strip()
+        if not nome:
+            continue
+        if _duplicado_de_importacao(existentes, lead)[0] is not None:
+            duplicados += 1
+            continue
+        validos += 1
+        existentes.append(SelectedLead(
+            company_name=nome, city=lead.get("cidade"), maps_url=lead.get("url_maps"),
+            phone=lead.get("telefone"), normalized_phone=phone_digits(lead.get("telefone")) or None,
+        ))
+    return {"validos": validos, "duplicados": duplicados, "invalidos": linhas_lidas - validos - duplicados}
+
+
+def import_selected_leads(leads: list[dict], operacao: OperacaoPlanilha | None = None) -> dict:
     ensure_db_ready()
     imported: list[dict] = []
     skipped: list[dict] = []
@@ -844,13 +872,7 @@ def import_selected_leads(leads: list[dict]) -> dict:
                     skipped.append({"row": index, "reason": "sem_nome", "nome": ""})
                     continue
 
-                duplicate = None
-                duplicate_reason = None
-                for record in existing_records:
-                    duplicate_reason = _selected_duplicate_reason(item, record)
-                    if duplicate_reason:
-                        duplicate = record
-                        break
+                duplicate, duplicate_reason = _duplicado_de_importacao(existing_records, item)
                 if duplicate is not None:
                     skipped.append(
                         {
@@ -891,6 +913,10 @@ def import_selected_leads(leads: list[dict]) -> dict:
                 session.flush()
                 existing_records.append(record)
                 imported.append(selected_lead_to_dict(record))
+            if operacao is not None:
+                operacao.registros = len(imported)
+                operacao.ignorados = (operacao.linhas_lidas or 0) - len(imported)
+                session.add(operacao)
             session.commit()
             _checkpoint_wal()
             for row in imported:
@@ -904,6 +930,20 @@ def import_selected_leads(leads: list[dict]) -> dict:
         "imported": imported,
         "skipped": skipped,
     }
+
+
+def listar_operacoes_planilhas() -> list[dict]:
+    ensure_db_ready()
+    with Session(engine) as session:
+        operacoes = session.exec(select(OperacaoPlanilha).order_by(OperacaoPlanilha.id.desc()))
+        return [operacao.model_dump() for operacao in operacoes]
+
+
+def registrar_operacao_planilha(operacao: OperacaoPlanilha) -> None:
+    ensure_db_ready()
+    with db_lock, Session(engine) as session:
+        session.add(operacao)
+        session.commit()
 
 
 def list_selected_leads() -> list[dict]:

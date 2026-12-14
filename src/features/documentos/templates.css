@@ -1,0 +1,107 @@
+.templates-pagina,
+.template-edicao,
+.template-edicao form,
+.template-campos,
+.template-retorno {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.templates-cabecalho,
+.template-projeto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.templates-cabecalho h2 {
+  font-size: 1.75rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.templates-cabecalho p,
+.template-cartao p,
+.template-permissoes p,
+.template-membro small {
+  color: var(--text-secondary);
+  font-size: .875rem;
+}
+
+.templates-disponibilidade p {
+  max-width: 65ch;
+  margin: 0;
+}
+
+.templates-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 12px;
+}
+
+.template-cartao {
+  display: grid;
+  align-content: space-between;
+  justify-items: start;
+  gap: 16px;
+  min-height: 120px;
+  overflow-wrap: anywhere;
+}
+
+.template-cartao h3 {
+  display: flex;
+  align-items: start;
+  gap: 9px;
+  font-weight: 650;
+}
+
+.template-cartao svg { flex-shrink: 0; }
+
+.template-permissoes {
+  display: grid;
+  gap: 6px;
+}
+
+.template-edicao .painel-titulo { margin-bottom: 0; }
+
+.template-campos,
+.template-membros {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.template-membros legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.template-membro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-block: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.template-membro > label:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  overflow-wrap: anywhere;
+}
+
+.template-membro input { accent-color: var(--blue-action); }
+.template-membro small { display: block; }
+.template-membro strong { font-weight: 650; }
+.template-retorno { justify-items: start; overflow-wrap: anywhere; }
+.template-edicao .template-erro,
+.template-permissoes .template-erro { color: var(--danger); }

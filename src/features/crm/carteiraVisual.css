@@ -1,0 +1,42 @@
+.carteira-visual { gap:16px; }
+.carteira-barra { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:12px; }
+.carteira-barra > .comercial-indicadores { flex:0 1 220px; }
+.carteira-barra > button { margin-left:auto; }
+.carteira-filtros, .carteira-listagem { min-width:0; }
+.carteira-listagem > .crm-tabela { margin:0 0 8px; }
+.carteira-listagem th { background:var(--bg-input); }
+.carteira-listagem tbody tr:hover { background:var(--bg-hover); }
+.carteira-listagem tbody tr:focus-within { background:var(--bg-hover); }
+.carteira-listagem .crm-resumo { margin-top:10px; color:var(--text-secondary); }
+.atividades-visual {
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(230px,1fr);
+  grid-template-columns:none;
+  align-items:stretch;
+  overflow-x:auto;
+  min-width:0;
+  gap:12px;
+  padding:3px 3px 8px;
+}
+.atividades-visual[data-lista="true"] {
+  grid-auto-flow:row;
+  grid-template-columns:minmax(0,1fr);
+  grid-auto-columns:auto;
+}
+.atividades-visual .coluna-atividades { display:grid; align-content:start; gap:10px; padding:12px; }
+.atividades-visual .coluna-atividades h3 { font-size:1rem; font-weight:680; padding-bottom:8px; border-bottom:1px solid var(--border); }
+.atividades-visual .coluna-atividades > p { color:var(--text-secondary); }
+.atividades-visual .cartoes-atividades { gap:8px; }
+.atividades-visual .cartoes-atividades li { background:var(--bg-input); }
+.atividades-visual .cartoes-atividades li span { font-size:.86rem; }
+.atividade-prazo { display:flex; gap:6px; align-items:center; }
+@media (min-width:850px) {
+  .atividades-visual[data-lista="true"] .cartoes-atividades li {
+    grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;
+    align-items:center;
+  }
+}
+.area-corporativa .equipe-atividades { min-width:0; }
+.equipe-atividades h2 { font-size:1.5rem; font-weight:700; }
+.area-corporativa .equipe-tarefa-form { display:grid; gap:14px; }
+.equipe-atividades label { min-width:0; }

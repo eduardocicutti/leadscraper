@@ -68,13 +68,13 @@ function NovaBusca({ vinculo, atualizar }: { vinculo: Vinculo; atualizar: () => 
     onSuccess: () => { ultimoEnvio.current.parametros = ""; atualizar(); },
   });
   return <Painel titulo="Nova busca"><form onSubmit={evento => { evento.preventDefault(); criar.mutate(); }}>
-    <label>Segmento<input required maxLength={120} value={segmento} onChange={evento => definirSegmento(evento.target.value)} /></label>
-    <label>UF<select required value={uf} onChange={evento => { definirMunicipio(null); definirUf(evento.target.value); }}><option value="">Selecione</option>
+    <label className="campo">Segmento<input required maxLength={120} value={segmento} onChange={evento => definirSegmento(evento.target.value)} /></label>
+    <label className="campo">UF<select required value={uf} onChange={evento => { definirMunicipio(null); definirUf(evento.target.value); }}><option value="">Selecione</option>
       {UNIDADES_FEDERATIVAS.map(unidade => <option key={unidade.sigla} value={unidade.sigla}>{unidade.sigla}</option>)}
     </select></label>
     <SeletorMunicipio key={uf} municipios={localidades.data ?? []} selecionado={municipio} selecionar={definirMunicipio} desabilitado={!localidades.data} />
     {localidades.error && <p role="alert">{motivo(localidades.error)}</p>}
-    <label>Quantidade<input required type="number" min={1} max={500} value={quantidade} onChange={evento => definirQuantidade(evento.target.value)} /></label>
+    <label className="campo">Quantidade<input required type="number" min={1} max={500} value={quantidade} onChange={evento => definirQuantidade(evento.target.value)} /></label>
     <Botao type="submit" variante="primario" carregando={criar.isPending}>Iniciar busca</Botao>
   </form>{criar.error && <p role="alert">{motivo(criar.error)}</p>}{criar.isSuccess && <p role="status">Busca enviada à fila.</p>}</Painel>;
 }
@@ -99,7 +99,7 @@ function LinhaBusca({ busca, vinculo, atualizar }: { busca: Busca; vinculo: Vinc
       <Botao aria-expanded={aberta} onClick={() => definirAberta(!aberta)}>{aberta ? "Ocultar resultados" : "Ver resultados"}</Botao>
     </div>
     {alterar.error && <p role="alert">{motivo(alterar.error)}</p>}
-    {aberta && (resultados.isPending ? <p>Carregando resultados…</p> : resultados.isError ? <p role="alert">{motivo(resultados.error)}</p> :
+    {aberta && (resultados.isPending ? <p role="status">Carregando resultados…</p> : resultados.isError ? <p role="alert">{motivo(resultados.error)}</p> :
       resultados.data.length ? <ul>{resultados.data.map((item, indice) => <li key={indice}><strong>{item.nome}</strong> · {[item.cnpj, item.telefone, item.email, item.site, item.endereco, item.municipio, item.uf].filter(Boolean).join(" · ") || "Sem dados de contato"}</li>)}</ul> : <p>Nenhum resultado recebido.</p>)}
   </article>;
 }
@@ -117,10 +117,11 @@ export function ProspeccaoCorporativa({ membro }: { membro: Membro }) {
     void dispositivos.refetch();
   }
   return <div className="prospeccao-corporativa">
-    {dispositivos.isPending ? <p>Verificando o computador…</p> : dispositivos.error ? <p role="alert">{motivo(dispositivos.error)}</p> :
+    <h2>Prospecção</h2>
+    {dispositivos.isPending ? <p role="status">Verificando o computador…</p> : dispositivos.error ? <p role="alert">{motivo(dispositivos.error)}</p> :
       <Computador dispositivos={dispositivos.data ?? []} vinculo={vinculo} salvar={salvar} />}
     {vinculo && dispositivo && <NovaBusca vinculo={vinculo} atualizar={() => void buscas.refetch()} />}
-    <Painel titulo="Minhas buscas">{buscas.isPending ? <p>Carregando buscas…</p> : buscas.isError ? <p role="alert">{motivo(buscas.error)}</p> :
+    <Painel titulo="Minhas buscas">{buscas.isPending ? <p role="status">Carregando buscas…</p> : buscas.isError ? <p role="alert">{motivo(buscas.error)}</p> :
       buscas.data.length ? buscas.data.map(busca => <LinhaBusca key={busca.id} busca={busca} vinculo={dispositivo ? vinculo : null} atualizar={() => void buscas.refetch()} />) : <p>Você ainda não iniciou uma busca.</p>}</Painel>
   </div>;
 }

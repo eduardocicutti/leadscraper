@@ -9,3 +9,13 @@
 .prospeccao-corporativa input,.prospeccao-corporativa select{max-width:100%;min-width:0}
 .prospeccao-corporativa .linha-busca{border-top:1px solid var(--borda,currentColor);padding:1rem 0;overflow-wrap:anywhere}
 .acoes-prospeccao{display:flex;gap:.5rem;flex-wrap:wrap}
+.area-corporativa .perfil-corporativo { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:16px; }
+.perfil-corporativo .perfil-intro, .perfil-corporativo [role="status"], .perfil-corporativo [role="alert"] { grid-column:1/-1; overflow-wrap:anywhere; }
+.perfil-corporativo h2, .prospeccao-corporativa > h2 { font-size:1.5rem; font-weight:700; }
+.perfil-intro p { color:var(--text-secondary); }
+.perfil-corporativo > button { justify-self:start; }
+.prospeccao-corporativa .linha-busca { border:1px solid var(--border); background:var(--bg-input); border-radius:8px; padding:12px; }
+.prospeccao-corporativa .linha-busca + .linha-busca { margin-top:8px; }
+.prospeccao-corporativa .linha-busca > h3 { font-weight:650; }
+.prospeccao-corporativa .linha-busca > p { color:var(--text-secondary); }
+@media (max-width:600px) { .area-corporativa .perfil-corporativo { grid-template-columns:minmax(0,1fr); } }

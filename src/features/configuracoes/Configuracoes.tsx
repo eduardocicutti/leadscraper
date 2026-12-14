@@ -9,15 +9,13 @@ import {
 import { usePreferencias } from "../../services/preferencias";
 import { Botao } from "../../components/ui/Botao";
 import { Painel } from "../../components/ui/Painel";
+import "../../components/ui/suporte-local.css";
 
 export function Configuracoes() {
   const preferencias = usePreferencias();
   return (
-    <div className="grade-configuracoes">
-      <Painel titulo="Aparência" icone={Monitor}>
-        <p className="texto-secundario">
-          Escolha o tema que fica mais confortável para trabalhar.
-        </p>
+    <div className="grade-configuracoes preferencias-locais">
+      <Painel titulo="Tema da interface" icone={Monitor}>
         <div
           className="opcoes-tema"
           role="group"
@@ -54,13 +52,12 @@ export function Configuracoes() {
             <option value="compacta">Compacta</option>
           </select>
         </label>
-        <p className="texto-secundario">
-          A densidade compacta reduz o espaçamento, preservando a leitura.
-        </p>
       </Painel>
       <Painel titulo="Tamanho do texto" icone={Type}>
         <label className="campo">
-          Escala da interface: {preferencias.escalaFonte}%
+          <span className="escala-local-rotulo">
+            Escala da interface <strong>{preferencias.escalaFonte}%</strong>
+          </span>
           <input
             type="range"
             min="100"
@@ -72,9 +69,6 @@ export function Configuracoes() {
             }
           />
         </label>
-        <p className="texto-secundario">
-          O texto e os controles acompanham a escala selecionada.
-        </p>
       </Painel>
       <Painel titulo="Preferências deste navegador">
         <p className="texto-secundario">

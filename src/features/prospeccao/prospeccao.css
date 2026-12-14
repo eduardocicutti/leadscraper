@@ -1,0 +1,184 @@
+.prospeccao-layout {
+  container: prospeccao / inline-size;
+}
+
+.painel.formulario-prospeccao {
+  grid-template-columns: minmax(0, 1fr) minmax(0, .92fr);
+  gap: 0 22px;
+  padding: 18px;
+}
+
+.formulario-prospeccao .fonte-atual {
+  grid-column: 1 / -1;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.formulario-prospeccao .fonte-atual strong {
+  color: var(--text-primary);
+  font-weight: 650;
+}
+
+.formulario-prospeccao fieldset {
+  padding: 0 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.formulario-prospeccao legend {
+  min-height: 22px;
+  padding: 0;
+  margin-bottom: 9px;
+}
+
+.formulario-prospeccao .prospeccao-localizacao {
+  margin-top: 14px;
+}
+
+.formulario-prospeccao fieldset:not(.prospeccao-localizacao) {
+  margin-top: 12px;
+}
+
+.prospeccao-campos-localizacao,
+.prospeccao-campos-quantidade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.formulario-prospeccao .catalogo-municipios .botao {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: .8125rem;
+}
+
+.formulario-prospeccao .mapa-ufs {
+  grid-column: 2;
+  grid-row: 2 / span 4;
+  margin: 14px 0 0;
+  padding: 14px;
+}
+
+.formulario-prospeccao .mapa-ufs svg { max-height: 25rem; }
+.formulario-prospeccao .mapa-ufs figcaption { font-size: .8125rem; }
+
+.formulario-prospeccao .chips button { font-size: .8125rem; }
+.formulario-prospeccao .presets { margin-bottom: 9px; }
+.formulario-prospeccao .presets button { min-height: 34px; }
+
+.formulario-prospeccao .prospeccao-rodape {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  padding-top: 14px;
+}
+
+.prospeccao-rodape .iniciar-extracao {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+}
+
+.prospeccao-rodape .erro-formulario {
+  justify-self: start;
+  margin-top: 0;
+}
+
+.prospeccao-rodape .revisao-prospeccao {
+  width: 100%;
+  margin-top: 0;
+  background: var(--bg-input);
+}
+
+.revisao-prospeccao h2 { font-weight: 650; }
+
+.prospeccao-rodape .revisao-prospeccao dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 10px 16px;
+  font-size: .875rem;
+}
+
+.prospeccao-rodape .revisao-prospeccao .acoes { justify-content: flex-end; }
+.resultados-prospeccao.legado { min-height: 0; }
+.resultados-prospeccao .estado-vazio { min-height: 0; }
+
+.painel.prospeccao-resultados { padding: 0; }
+
+.prospeccao-resultados > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.prospeccao-resultados > header h2 { font-weight: 650; }
+
+.prospeccao-resultados .estado-vazio {
+  align-items: flex-start;
+  padding: 14px 16px 18px;
+  border-top: 1px solid var(--border-subtle);
+  text-align: left;
+}
+
+.prospeccao-resultados .estado-vazio p { max-width: 65ch; }
+
+.prospeccao-tabela {
+  max-height: min(64vh, 46rem);
+  overflow: auto;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0 0 8px 8px;
+}
+
+.prospeccao-tabela table { min-width: 62rem; }
+.prospeccao-tabela thead th { background: var(--bg-input); }
+.prospeccao-tabela input[type="checkbox"] { accent-color: var(--blue-action); }
+.prospeccao-registro td { border-bottom: 1px solid var(--border-subtle); }
+.prospeccao-registro .prospeccao-empresa {
+  max-width: 16rem;
+  color: var(--text-primary);
+  font-weight: 650;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.prospeccao-tabela .prospeccao-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  padding-inline: 6px;
+}
+
+.prospeccao-tabela .prospeccao-link:hover { background: var(--blue-dim); }
+.prospeccao-tabela .prospeccao-classificacao {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 20px;
+  background: var(--bg-hover);
+  font-size: .8125rem;
+  color: var(--text-primary);
+}
+
+@container prospeccao (max-width: 700px) {
+  .painel.formulario-prospeccao { grid-template-columns: minmax(0, 1fr); }
+
+  .formulario-prospeccao .mapa-ufs {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .formulario-prospeccao .mapa-ufs svg { max-height: 15rem; }
+}
+
+@container prospeccao (max-width: 420px) {
+  .prospeccao-campos-localizacao { grid-template-columns: minmax(0, 1fr); }
+  .prospeccao-rodape .iniciar-extracao { width: 100%; }
+}

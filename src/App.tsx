@@ -9,7 +9,7 @@ import {
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { api, type StatusResponse } from "./api";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { Layout } from "./components/Layout";
@@ -33,19 +33,34 @@ const queryClient = new QueryClient();
 
 function ConteudoPagina() {
   const tela = useAppStore((estado) => estado.activeView);
+  const [projetoContextual, definirProjetoContextual] = useState<{id:string;destino:"files"|"projects"}|null>(null);
+  function abrirContexto(id:string,destino:"files"|"projects") {
+    definirProjetoContextual({id,destino});
+    useAppStore.getState().setActiveView(destino);
+  }
+  useEffect(()=>{
+    if (projetoContextual && projetoContextual.destino!==tela) definirProjetoContextual(null);
+  },[tela,projetoContextual]);
   if (NAVEGACAO.find((item) => item.tela === tela)?.fase)
     return <ModuloPlanejado />;
   switch (tela) {
-    case "files": return <Documentos />;
+    case "files": return <Documentos projetoInicial={projetoContextual?.destino==="files" ? projetoContextual.id : undefined} abrirProjeto={id=>abrirContexto(id,"projects")}/>;
     case "templates": return <Templates />;
-    case "opportunities": return <Pipeline />;
-    case "projects": return <Projetos />;
+    case "opportunities": return <Pipeline abrirEmpresa={useAppStore.getState().abrirEmpresa}/>;
+    case "projects": return <Projetos projetoInicial={projetoContextual?.destino==="projects" ? projetoContextual.id : undefined} abrirDocumentos={id=>abrirContexto(id,"files")}/>;
     case "companies":
       return <Crm key="empresas" modo="empresas" />;
     case "contacts":
       return <Crm key="contatos" modo="contatos" />;
     case "activities":
       return <Crm key="atividades" modo="atividades" />;
+    case "team":
+      return (
+        <section className="painel crm-formulario" aria-labelledby="equipe-local">
+          <h2 id="equipe-local">Equipe no modo corporativo</h2>
+          <p>Entre na Plataforma Comercial com sua conta da Adapti para consultar membros, cargos e acessos.</p>
+        </section>
+      );
     case "settings":
       return <Configuracoes />;
     case "about":

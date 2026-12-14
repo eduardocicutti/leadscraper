@@ -1,0 +1,19 @@
+.entrada-comercial { display:grid; place-content:center; justify-items:center; min-height:100dvh; gap:25px; padding:24px 16px; }
+.entrada-marca { display:grid; justify-items:center; gap:4px; }
+.entrada-marca .logo-adapti { width:76px; height:52px; }
+.entrada-marca h1 { font-size:2rem; font-weight:750; line-height:1.1; }
+.entrada-painel { width:min(480px,calc(100vw - 32px)); display:grid; gap:14px; padding:clamp(18px,4vw,28px); border:1px solid var(--border); border-radius:12px; background:var(--bg-panel); }
+.entrada-painel h2 { font-size:1.25rem; font-weight:680; }
+.entrada-painel p { color:var(--text-secondary); }
+.entrada-painel form { display:grid; gap:17px; min-width:0; }
+.entrada-campo { display:flex; align-items:center; min-height:48px; gap:10px; padding:0 12px; border:1px solid var(--border); border-radius:7px; background:var(--bg-input); color:var(--text-secondary); }
+.entrada-painel .entrada-campo input:not([type="range"]) { border:0; outline:0; background:transparent; color:var(--text-primary); width:100%; min-width:0; flex:1; padding:0; }
+.entrada-campo:focus-within { outline:2px solid var(--blue-action); outline-offset:2px; }
+.entrada-campo .comercial-icone { flex:none; }
+.entrada-campo input::placeholder, .entrada-senhas small { color:var(--text-muted); }
+.entrada-senhas { display:grid; gap:8px; }
+.entrada-painel button[type='submit'] { min-height:48px; }
+.entrada-opcoes { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; }
+.entrada-opcoes .botao { min-height:36px; padding-inline:4px; }
+.entrada-painel .entrada-erro { color:var(--danger); }
+.entrada-painel .entrada-confirmacao { color:var(--success); }

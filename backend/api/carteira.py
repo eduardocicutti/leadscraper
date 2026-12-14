@@ -43,6 +43,13 @@ class NovoProjeto(Entrada):
     prazoData: date | None = None
 
 
+class EdicaoProjeto(Entrada):
+    version: int = Field(ge=1)
+    situacao: Literal["planejado","em_andamento","concluido","cancelado"]
+    prazoData: date | None = None
+    responsavelId: UUID | None = None
+
+
 class NovoMarco(Entrada):
     titulo: Titulo
     prazoData: date | None = None
@@ -81,6 +88,16 @@ def projetos(membro:Membro,pagina:Pagina=1,tamanhoPagina:Tamanho=25,empresaId:UU
 @rotas.post("/projetos",status_code=201)
 def criarProjeto(entrada:NovoProjeto,membro:Membro):
     return carteira.criarProjeto(membro,entrada)
+
+
+@rotas.get("/projetos/responsaveis")
+def responsaveisProjeto(membro: Membro):
+    return carteira.listarResponsaveisProjeto(membro)
+
+
+@rotas.patch("/projetos/{projetoId}")
+def editarProjeto(projetoId: UUID, entrada: EdicaoProjeto, membro: Membro):
+    return carteira.atualizarProjeto(membro, projetoId, entrada)
 
 
 @rotas.post("/projetos/{projetoId}/marcos",status_code=201)

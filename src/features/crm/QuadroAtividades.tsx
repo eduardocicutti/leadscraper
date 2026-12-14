@@ -1,3 +1,4 @@
+import { ArrowUpRight, CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Botao } from "../../components/ui/Botao";
@@ -62,8 +63,9 @@ function ColunaAtividades({
               <li key={atividade.id}>
                 <strong>{atividade.titulo}</strong>
                 <span>{atividade.empresaNome}</span>
-                <span>{atividade.responsavel} · {formatarDataCivil(atividade.prazoData)}</span>
-                <Botao onClick={() => abrirEmpresa(atividade.empresaId)}>
+                <span>{atividade.responsavel}</span>
+                <span className="atividade-prazo"><CalendarDays size={15} aria-hidden="true"/>{formatarDataCivil(atividade.prazoData)}</span>
+                <Botao icone={ArrowUpRight} onClick={() => abrirEmpresa(atividade.empresaId)}>
                   Ver na empresa
                 </Botao>
               </li>
@@ -91,10 +93,12 @@ function ColunaAtividades({
 export function QuadroAtividades({
   filtros,
   situacao,
+  modoLista = false,
   abrirEmpresa,
 }: {
   filtros: FiltrosAtividades;
   situacao: string;
+  modoLista?: boolean;
   abrirEmpresa: (id: string) => void;
 }) {
   const colunas = SITUACOES_ATIVIDADE.filter(
@@ -102,7 +106,7 @@ export function QuadroAtividades({
       (!filtros.prazo || coluna.valor === "pendente"),
   );
   return (
-    <div className="quadro-atividades" aria-label="Quadro de atividades">
+    <div className="quadro-atividades atividades-visual" data-lista={modoLista} role="region" aria-label={modoLista ? "Atividades por situação" : "Quadro de atividades"} tabIndex={0}>
       {colunas.map((coluna) => (
         <ColunaAtividades
           key={`${coluna.valor}:${JSON.stringify(filtros)}`}

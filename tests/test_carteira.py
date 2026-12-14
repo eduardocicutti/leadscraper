@@ -37,6 +37,13 @@ def test_percurso_corporativo_da_venda_ao_marco(monkeypatch):
             projeto = dict(nome="Portal",tipoProjeto="entrega",escopo="Entrega do portal",oportunidadeId=venda["id"],empresaId=str(empresa),responsavel=str(membro["id"]))
             entrega = criar("projetos",projeto)
             assert criar("projetos",projeto)["id"] == entrega["id"]
+            caminhoProjeto = raiz+"/projetos/"+entrega["id"]
+            atualizacao = {"version":entrega["version"],"situacao":"em_andamento","prazoData":"2026-12-20"}
+            alterado = cliente.patch(caminhoProjeto,json=atualizacao)
+            assert alterado.status_code == 200, alterado.text
+            assert alterado.json()["situacao"] == "em_andamento"
+            assert alterado.json()["prazoData"] == "2026-12-20"
+            assert cliente.patch(caminhoProjeto,json=atualizacao).status_code == 409
             criar("projetos/"+entrega["id"]+"/marcos",dict(titulo="Aceite"))
             assert cliente.get(raiz+"/projetos").json()["itens"][0]["marcos"][0]["titulo"] == "Aceite"
             caminhoEntrega = raiz+"/projetos/"+entrega["id"]+"/vinculos"

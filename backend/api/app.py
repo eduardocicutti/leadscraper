@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 from uuid import uuid4
 
 from backend.api.limite_importacao import LimiteImportacao
@@ -33,6 +34,7 @@ from backend.api.documentos import rotasDocumentos
 from backend.api.crm_routes import configurarCrm, contextoLocal
 from backend.api.prospeccao_routes import rotas as rotasProspeccao
 from backend.core.logging import logger
+from backend.domain.models import OperacaoPlanilha
 from backend.repositories import database
 from backend.services.export_service import generate_xlsx
 from backend.services.import_service import parse_leads_spreadsheet
@@ -48,6 +50,42 @@ ORIGENS_INTERFACE_LOCAL = (
     "http://tauri.localhost",
     "https://tauri.localhost",
 )
+
+
+def _ler_planilha(req: SpreadsheetImportRequest, *, previa: bool = False):
+    try:
+        content = base64.b64decode(req.content_base64, validate=True)
+    except ErroBase64 as exc:
+        raise ValueError("O conteúdo do arquivo é inválido.") from exc
+    return parse_leads_spreadsheet(
+        req.filename or "leads.xlsx", content, req.prospectador, req.mapeamento, previa=previa
+    )
+
+
+def _registrar_falha_planilha(operacao: OperacaoPlanilha, mensagem: str) -> None:
+    operacao.status = "erro"
+    operacao.mensagem = mensagem
+    try:
+        database.registrar_operacao_planilha(operacao)
+    except Exception:
+        logger.exception("Falha ao registrar operação de planilha")
+
+
+def _exportar_planilha(operacao: OperacaoPlanilha, leads: list, segmento: str,
+                      cidade: str, estado: str, prospectador: str) -> StreamingResponse:
+    xlsx_bytes = generate_xlsx(leads, segmento, cidade, estado, prospectador)
+    nome_codificado = quote(operacao.arquivo, safe="")
+    resposta = StreamingResponse(
+        io.BytesIO(xlsx_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f"attachment; filename=\"{nome_codificado}\"; filename*=UTF-8''{nome_codificado}",
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
+    )
+    operacao.registros = len(leads)
+    database.registrar_operacao_planilha(operacao)
+    return resposta
 
 
 @asynccontextmanager
@@ -161,32 +199,33 @@ def create_app() -> FastAPI:
         estado: str = "",
         prospectador: str = "",
     ):
+        nome_arquivo = (
+            f"leads_{segmento.replace(' ', '_')}_{cidade}_{datetime.now():%Y%m%d}.xlsx"
+        )
+        operacao = OperacaoPlanilha(
+            operacao="exportacao", origem="prospeccao", formato="XLSX",
+            arquivo=nome_arquivo, status="concluido",
+            referencia=" · ".join(valor for valor in (segmento, cidade, estado) if valor),
+        )
         try:
             logger.info("Download requested for job_id=%s", job_id)
             job = get_job(job_id)
             if not job or job.get("status") != "done":
                 logger.warning("Download rejected for unfinished or missing job_id=%s", job_id)
                 return JSONResponse({"error": "Job não concluído"}, status_code=400)
-            xlsx_bytes = generate_xlsx(
+            return _exportar_planilha(
+                operacao,
                 job["leads"],
                 segmento,
                 cidade,
                 estado,
                 prospectador,
             )
-            filename = (
-                f"leads_{segmento.replace(' ', '_')}_{cidade}_"
-                f"{datetime.now().strftime('%Y%m%d')}.xlsx"
-            )
-            return StreamingResponse(
-                io.BytesIO(xlsx_bytes),
-                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-            )
         except Exception:
             logger.exception("Failed to generate XLSX for job %s", job_id)
-            traceback.print_exc()
-            return JSONResponse({"error": "Falha ao gerar planilha."}, status_code=500)
+            mensagem = "Falha ao gerar planilha."
+            _registrar_falha_planilha(operacao, mensagem)
+            return JSONResponse({"error": mensagem}, status_code=500)
 
     @app.get("/", response_class=HTMLResponse)
     async def home():
@@ -308,30 +347,28 @@ def create_app() -> FastAPI:
 
     @app.get("/history/{history_id}/download")
     async def download_history_xlsx(history_id: int):
+        operacao = OperacaoPlanilha(
+            operacao="exportacao", origem="historico", formato="XLSX",
+            arquivo=f"prospeccao_{history_id}_{datetime.now():%Y%m%d}.xlsx", status="concluido",
+        )
         try:
             detail = database.get_search_history_detail(history_id)
             if detail is None:
                 return JSONResponse({"error": "Histórico não encontrado"}, status_code=404)
-            xlsx_bytes = generate_xlsx(
+            operacao.referencia = f"{detail['keyword']} · {detail['city']}/{detail['state']}"
+            return _exportar_planilha(
+                operacao,
                 detail["leads"],
                 detail.get("keyword", ""),
                 detail.get("city", ""),
                 detail.get("state", ""),
                 detail.get("prospectador", ""),
             )
-            filename = (
-                f"leads_{detail.get('keyword', 'busca').replace(' ', '_')}_"
-                f"{detail.get('city', '')}_{datetime.now().strftime('%Y%m%d')}.xlsx"
-            )
-            return StreamingResponse(
-                io.BytesIO(xlsx_bytes),
-                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-            )
         except Exception:
             logger.exception("Failed to export history id=%s", history_id)
-            traceback.print_exc()
-            return JSONResponse({"error": "Falha ao gerar planilha."}, status_code=500)
+            mensagem = "Falha ao gerar planilha."
+            _registrar_falha_planilha(operacao, mensagem)
+            return JSONResponse({"error": mensagem}, status_code=500)
 
     @app.get("/selected-leads")
     async def get_selected_leads():
@@ -352,50 +389,74 @@ def create_app() -> FastAPI:
             traceback.print_exc()
             return JSONResponse({"error": "Falha ao salvar leads selecionados."}, status_code=500)
 
+    @app.get("/planilhas/operacoes")
+    def get_operacoes_planilhas():
+        return database.listar_operacoes_planilhas()
+
+    @app.post("/planilhas/previa")
+    def get_previa_planilha(req: SpreadsheetImportRequest):
+        try:
+            leads, meta = _ler_planilha(req, previa=True)
+            contagem = database.prever_importacao_planilha(leads, meta["rows_read"]) if req.mapeamento is not None else None
+            return {
+                "linhasLidas": meta["rows_read"],
+                "contagem": contagem,
+                "colunas": meta.get("colunas", []),
+                "amostra": [
+                    {campo: lead.get(campo) for campo in ("nome", "telefone", "categoria", "cidade")}
+                    for lead in leads[:5]
+                ],
+            }
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+
     @app.post("/selected-leads/import-spreadsheet")
     async def import_selected_leads_spreadsheet(req: SpreadsheetImportRequest):
+        arquivo = (req.filename or "leads.xlsx").replace("\\", "/").rsplit("/", 1)[-1]
+        operacao = OperacaoPlanilha(
+            operacao="importacao", arquivo=arquivo, origem="lista",
+            formato=Path(arquivo).suffix[1:].upper(), status="concluido",
+        )
         try:
-            content = base64.b64decode(req.content_base64)
-            parsed_leads, parse_meta = parse_leads_spreadsheet(
-                req.filename or "leads.xlsx",
-                content,
-                req.prospectador,
-            )
-            result = database.import_selected_leads(parsed_leads)
+            parsed_leads, parse_meta = _ler_planilha(req)
+            operacao.linhas_lidas = parse_meta["rows_read"]
+            result = database.import_selected_leads(parsed_leads, operacao)
             return {
                 **result,
                 "rows_read": parse_meta["rows_read"],
                 "columns_detected": parse_meta["columns_detected"],
             }
         except ValueError as exc:
+            _registrar_falha_planilha(operacao, str(exc))
             return JSONResponse({"error": str(exc)}, status_code=400)
         except Exception:
             logger.exception("Failed to import selected leads from spreadsheet")
-            traceback.print_exc()
-            return JSONResponse({"error": "Falha ao importar planilha."}, status_code=500)
+            mensagem = "Falha ao importar planilha."
+            _registrar_falha_planilha(operacao, mensagem)
+            return JSONResponse({"error": mensagem}, status_code=500)
 
     @app.post("/selected-leads/export")
     async def export_selected_leads(req: SelectedLeadFilters):
+        operacao = OperacaoPlanilha(
+            operacao="exportacao", arquivo=f"lista_preferencial_{datetime.now():%Y%m%d}.xlsx",
+            origem="lista", formato="XLSX", status="concluido",
+        )
         try:
             filters = req.model_dump()
             leads = database.list_filtered_selected_leads(filters)
-            xlsx_bytes = generate_xlsx(
+            return _exportar_planilha(
+                operacao,
                 leads,
                 req.segmento or "lista_preferencial",
                 req.cidade,
                 req.estado,
                 req.prospectador,
             )
-            filename = f"lista_preferencial_{datetime.now().strftime('%Y%m%d')}.xlsx"
-            return StreamingResponse(
-                io.BytesIO(xlsx_bytes),
-                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-            )
         except Exception:
             logger.exception("Failed to export selected leads")
-            traceback.print_exc()
-            return JSONResponse({"error": "Falha ao exportar lista preferencial."}, status_code=500)
+            mensagem = "Falha ao exportar lista preferencial."
+            _registrar_falha_planilha(operacao, mensagem)
+            return JSONResponse({"error": mensagem}, status_code=500)
 
     @app.patch("/selected-leads/{lead_id}")
     async def patch_selected_lead(lead_id: int, req: SelectedLeadUpdate):

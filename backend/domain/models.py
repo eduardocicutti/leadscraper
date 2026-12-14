@@ -3,6 +3,23 @@ from datetime import datetime
 from sqlmodel import Field, Relationship, SQLModel
 
 
+class OperacaoPlanilha(SQLModel, table=True):
+    __tablename__ = "operacoes_planilhas"
+
+    id: int | None = Field(default=None, primary_key=True)
+    operacao: str
+    arquivo: str
+    origem: str
+    referencia: str = ""
+    formato: str
+    status: str
+    data: datetime = Field(default_factory=datetime.now)
+    registros: int = 0
+    linhas_lidas: int | None = None
+    ignorados: int | None = None
+    mensagem: str = ""
+
+
 class SearchHistory(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     keyword: str

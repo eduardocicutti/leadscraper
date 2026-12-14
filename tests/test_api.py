@@ -67,10 +67,16 @@ Clínica Boa Vida;(11) 91234-5678;São Paulo;SP;Clínica
 Clinica Boa Vida Ltda;11912345678;São Paulo;SP;Clínica
 Padaria Sol;(11) 3333-4444;Campinas;SP;Padaria
 """
-            response = client.post(
-                "/selected-leads/import-spreadsheet",
-                json=csv_payload(content),
-            )
+            pedido = {**csv_payload(content), "mapeamento": {
+                0: "nome", 1: "telefone", 2: "cidade", 3: "estado", 4: "categoria",
+            }}
+            previa = client.post("/planilhas/previa", json=pedido)
+            assert previa.status_code == 200, previa.text
+            assert previa.json()["contagem"] == {"validos": 2, "duplicados": 1, "invalidos": 0}
+            assert client.get("/selected-leads").json() == []
+            assert client.get("/planilhas/operacoes").json() == []
+
+            response = client.post("/selected-leads/import-spreadsheet", json=pedido)
             assert response.status_code == 200
             data = response.json()
             assert data["imported_count"] == 2
@@ -79,6 +85,11 @@ Padaria Sol;(11) 3333-4444;Campinas;SP;Padaria
 
             selected = client.get("/selected-leads").json()
             assert len(selected) == 2
+            operacoes = client.get("/planilhas/operacoes").json()
+            assert len(operacoes) == 1
+            assert operacoes[0]["operacao"] == "importacao"
+            assert operacoes[0]["registros"] == 2
+            assert operacoes[0]["ignorados"] == 1
 
 
 def test_segment_template_refreshes_only_matching_segment_message():

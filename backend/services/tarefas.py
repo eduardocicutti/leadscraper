@@ -10,11 +10,11 @@ from backend.services.identidade import auditar, conectar
 ESCOPO_GESTAO = """
     (gestor.id = responsavel.id
      OR gestor.cargo = 'presidente'
-     OR (gestor.cargo = 'diretorComercialMarketing' AND responsavel.cargo IN
-         ('gerenteComercial', 'gerenteMarketing', 'assessorComercial', 'assessorMarketing'))
-     OR (gestor."equipeId" = responsavel."equipeId" AND (
-         (gestor.cargo = 'gerenteComercial' AND responsavel.cargo = 'assessorComercial')
-         OR (gestor.cargo = 'gerenteMarketing' AND responsavel.cargo = 'assessorMarketing'))))
+     OR (lower(btrim(gestor."equipeId")) = lower(btrim(responsavel."equipeId")) AND (
+         (gestor.cargo IN ('diretorComercial', 'diretorComercialMarketing') AND responsavel.cargo IN
+             ('gerenteComercial', 'gerenteMarketing', 'assessor', 'assessorComercial', 'assessorMarketing'))
+         OR (gestor.cargo = 'gerenteComercial' AND responsavel.cargo IN ('assessor', 'assessorComercial'))
+         OR (gestor.cargo = 'gerenteMarketing' AND responsavel.cargo IN ('assessor', 'assessorMarketing')))))
 """
 
 CONSULTA_QUADRO = f"""
@@ -23,7 +23,7 @@ CONSULTA_QUADRO = f"""
            tarefa."empresaId",
            ({ESCOPO_GESTAO} OR acesso.editar) AS "podeEditar",
            ({ESCOPO_GESTAO} AND gestor.cargo IN ('gerenteComercial','gerenteMarketing',
-               'diretorComercialMarketing','presidente')) AS "podeAtribuir"
+               'diretorComercial','diretorComercialMarketing','presidente')) AS "podeAtribuir"
     FROM comercial.tarefa AS tarefa
     JOIN comercial.membro AS responsavel ON responsavel.id = tarefa."responsavelId"
     JOIN comercial.membro AS gestor ON gestor.id = %s AND gestor.ativo

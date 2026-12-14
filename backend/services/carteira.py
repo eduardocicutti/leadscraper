@@ -12,22 +12,25 @@ CONSULTA_BUSCA = """SELECT busca.id, concat_ws(' · ', busca.segmento, busca.mun
 
 DETALHES = {
     "oportunidade": 'recurso.titulo,recurso.etapa,recurso."dataFechamento",recurso."motivoPerda",CASE WHEN ' + ESCOPO_GESTAO + ' THEN recurso."valorCentavos" END AS "valorCentavos"',
-    "projeto": 'recurso.nome,recurso.escopo,recurso."tipoProjeto",recurso."oportunidadeId",recurso.situacao,recurso."prazoData"',
+    "projeto": """(gestor.cargo='presidente' OR recurso."autorId"=gestor.id) IS TRUE AS "podeAtribuirResponsavel",""" + 'recurso.nome,recurso.escopo,recurso."tipoProjeto",recurso."oportunidadeId",recurso.situacao,recurso."prazoData"',
 }
 
 
 def consultaRecurso(tipo):
+    escopo = ESCOPO_GESTAO
+    if tipo == "projeto":
+        escopo = f'({ESCOPO_GESTAO} OR recurso."autorId" IS NOT DISTINCT FROM gestor.id)'
     return f'''SELECT recurso.id,recurso."empresaId",empresa.nome AS "empresaNome",recurso.version,
         recurso."responsavelId",responsavel.nome AS responsavel,recurso."createdAt",recurso."updatedAt",
-        {DETALHES[tipo]}, ({ESCOPO_GESTAO}) AS "acessoDireto",
-        ({ESCOPO_GESTAO} OR acesso.permissao='edicao') AS "podeEditar"
+        {DETALHES[tipo]}, ({escopo}) AS "acessoDireto",
+        ({escopo} OR acesso.permissao='edicao') AS "podeEditar"
         FROM comercial.{tipo} recurso JOIN comercial.crm_empresa empresa ON empresa.id=recurso."empresaId"
         JOIN comercial.membro responsavel ON responsavel.id=recurso."responsavelId"
         JOIN comercial.membro gestor ON gestor.id=%s AND gestor.ativo AND gestor."organizationId"=recurso."organizationId"
         LEFT JOIN comercial.concessao acesso ON acesso."organizationId"=gestor."organizationId"
         AND acesso."recursoId"=recurso.id AND acesso."tipoRecurso"='{tipo}' AND acesso."membroId"=gestor.id
         AND acesso."revogadaEm" IS NULL AND (acesso."expiraEm" IS NULL OR acesso."expiraEm">now())
-        WHERE ({ESCOPO_GESTAO} OR acesso.id IS NOT NULL)'''
+        WHERE ({escopo} OR acesso.id IS NOT NULL)'''
 
 
 def carregar(banco,membro,tipo,recursoId,editar=False):
@@ -149,10 +152,18 @@ def alterarEtapa(membro,recursoId,entrada):
         return carregar(banco,membro,"oportunidade",recursoId)
 
 
+def conferirResponsavelProjeto(banco, membro, responsavelId):
+    if not banco.execute(
+        'SELECT id FROM comercial.membro WHERE id=%s AND "organizationId"=%s AND ativo FOR SHARE',
+        (responsavelId, membro["organizationId"]),
+    ).fetchone():
+        raise HTTPException(403, "Selecione um membro ativo da organização para o projeto.")
+
+
 def criarProjeto(membro,entrada):
     with conexaoAtiva(membro) as banco:
         conferirEmpresa(banco,membro,entrada.empresaId)
-        conferirResponsavel(banco,membro,entrada.responsavel)
+        conferirResponsavelProjeto(banco, membro, entrada.responsavel)
         if (entrada.tipoProjeto=="entrega") != bool(entrada.oportunidadeId):
             raise HTTPException(422,"Projeto de entrega requer oportunidade ganha.")
         if entrada.oportunidadeId:
@@ -162,11 +173,41 @@ def criarProjeto(membro,entrada):
             existente=banco.execute('SELECT id FROM comercial.projeto WHERE "oportunidadeId"=%s',(entrada.oportunidadeId,)).fetchone()
             if existente:
                 return carregar(banco,membro,"projeto",existente["id"])
-        registro=banco.execute('''INSERT INTO comercial.projeto ("organizationId","empresaId","responsavelId","oportunidadeId","tipoProjeto",nome,escopo,"prazoData")
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id''',(membro["organizationId"],entrada.empresaId,entrada.responsavel,entrada.oportunidadeId,
-                                                              entrada.tipoProjeto,entrada.nome,entrada.escopo,entrada.prazoData)).fetchone()
+        registro=banco.execute('''INSERT INTO comercial.projeto
+            ("organizationId","empresaId","responsavelId","autorId","oportunidadeId","tipoProjeto",nome,escopo,"prazoData")
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id''',(membro["organizationId"],entrada.empresaId,entrada.responsavel,
+            membro["id"],entrada.oportunidadeId,entrada.tipoProjeto,entrada.nome,entrada.escopo,entrada.prazoData)).fetchone()
         registrarEvento(banco,membro,entrada.empresaId,"projeto","Projeto de "+entrada.tipoProjeto+" criado",registro["id"])
         return carregar(banco,membro,"projeto",registro["id"])
+
+
+def listarResponsaveisProjeto(membro: dict) -> list[dict]:
+    with conexaoAtiva(membro) as banco:
+        return banco.execute('''SELECT id,nome FROM comercial.membro WHERE "organizationId"=%s AND ativo ORDER BY nome,id''',
+                             (membro["organizationId"],)).fetchall()
+
+
+def atualizarProjeto(membro, projetoId, entrada):
+    with conexaoAtiva(membro) as banco:
+        projeto = carregar(banco, membro, "projeto", projetoId, editar=True)
+        alterouResponsavel = entrada.responsavelId is not None and entrada.responsavelId != projeto["responsavelId"]
+        if alterouResponsavel:
+            if not projeto["podeAtribuirResponsavel"]:
+                raise HTTPException(403, "Somente a presidência ou o autor pode trocar o responsável do projeto.")
+            conferirResponsavelProjeto(banco, membro, entrada.responsavelId)
+        atualizado = banco.execute(
+            """UPDATE comercial.projeto SET situacao=%s,"prazoData"=%s,"responsavelId"=coalesce(%s,"responsavelId"),
+                   version=version+1,"updatedAt"=now()
+               WHERE id=%s AND version=%s RETURNING id""",
+            (entrada.situacao, entrada.prazoData, entrada.responsavelId, projetoId, entrada.version),
+        ).fetchone()
+        if not atualizado:
+            raise HTTPException(409, "O projeto foi atualizado. Consulte o andamento atual.")
+        mensagem = "Responsável do projeto atualizado" if alterouResponsavel else "Andamento do projeto atualizado"
+        if alterouResponsavel:
+            auditar(banco, membro, "projeto.responsavel", projetoId)
+        registrarEvento(banco, membro, projeto["empresaId"], "projeto", mensagem, projetoId)
+        return carregar(banco, membro, "projeto", projetoId)
 
 
 def salvarMarco(membro,projetoId,entrada,marcoId=None):

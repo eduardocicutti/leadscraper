@@ -160,7 +160,7 @@ export function Layout({
           </div>
         </header>
         <main id="conteudo-principal" tabIndex={-1} className="conteudo">
-          <div className="titulo-pagina">
+          {tela!=="opportunities" && tela!=="projects" && <div className="titulo-pagina">
             <div>
               <h1>{titulo}</h1>
               <p>{descricao}</p>
@@ -174,7 +174,7 @@ export function Layout({
                 Histórico rápido
               </Botao>
             )}
-          </div>
+          </div>}
           <div className="area-conteudo">
             <div className="pagina">{children}</div>
             {historicoAberto && tela === "search" && (

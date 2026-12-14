@@ -43,6 +43,10 @@ def criarPlataforma() -> FastAPI:
     plataforma.include_router(rotasCarteira)
     plataforma.include_router(rotasTemplates)
 
+    @plataforma.get("/health", include_in_schema=False)
+    def verificarAplicacao():
+        return {"status": "ok"}
+
     @plataforma.exception_handler(ErroIdentidade)
     async def erroIdentidade(pedido: Request, erro: ErroIdentidade):
         return respostaErro(erro.status, erro.code, erro.message, erro.fieldErrors)

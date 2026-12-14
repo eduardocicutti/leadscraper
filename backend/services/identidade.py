@@ -29,12 +29,16 @@ def conectar():
     return psycopg.connect(os.environ["CRM_POSTGRES_DSN"], row_factory=dict_row)
 
 
-CAMPOS_MEMBRO = '''id,"organizationId",nome,email,cargo,"equipeId",ativo,preferencias,
+CAMPOS_MEMBRO = '''id,"organizationId",nome,email,cargo,"equipeId",ativo,preferencias,"acumulaDiretoriaComercial",
                   (foto IS NOT NULL) AS "temFoto"'''
+
+CARGOS_DIRETORIA = {"diretorComercial", "diretorComercialMarketing"}
+CARGOS_COMPARTILHAMENTO = CARGOS_DIRETORIA | {"presidente"}
+CARGOS_SUBORDINADOS = ("assessor", "assessorComercial", "assessorMarketing", "gerenteComercial", "gerenteMarketing")
 
 
 def emailCorporativo(email: str) -> str:
-    dominio = os.environ.get("GOOGLE_WORKSPACE_DOMAIN", "").strip().lower()
+    dominio = (os.environ.get("CRM_DOMINIO_EMAIL") or os.environ.get("GOOGLE_WORKSPACE_DOMAIN", "")).strip().lower()
     email = email.strip().lower()
     local, separador, sufixo = email.partition("@")
     if not dominio or not local or not separador or sufixo != dominio or any(letra.isspace() for letra in email):
@@ -58,18 +62,25 @@ def validarToken(token: str) -> tuple[UUID, str]:
     except (URLError, TimeoutError, ValueError) as erro:
         raise ErroIdentidade(503, "login_indisponivel", "Não foi possível consultar o login corporativo.") from erro
     if not isinstance(usuario, dict) or not usuario.get("email_confirmed_at") or not isinstance(usuario.get("email"), str):
-        raise ErroIdentidade(401, "conta_invalida", "Conta Google corporativa inválida.")
+        raise ErroIdentidade(401, "conta_invalida", "Confirme o e-mail da sua conta corporativa.")
     email = emailCorporativo(usuario["email"])
-    identidades = usuario.get("identities") or []
-    identidadeGoogle = any(
-        identidade.get("provider") == "google"
-        and identidade.get("identity_data", {}).get("email", "").lower() == email
-        and identidade.get("identity_data", {}).get("email_verified") is True
-        for identidade in identidades
-    )
-    if usuario.get("app_metadata", {}).get("provider") != "google" or not identidadeGoogle:
-        raise ErroIdentidade(403, "provedor_invalido", "Entre usando a conta Google do Workspace.")
-    return UUID(usuario["id"]), email
+    metadados = usuario.get("app_metadata")
+    provedor = metadados.get("provider") if isinstance(metadados, dict) else None
+    identidades = usuario.get("identities")
+    if not isinstance(identidades, list):
+        identidades = []
+    for identidade in identidades:
+        if not isinstance(identidade, dict) or identidade.get("provider") != provedor:
+            continue
+        dados = identidade.get("identity_data")
+        if not isinstance(dados, dict) or str(dados.get("email", "")).strip().lower() != email:
+            continue
+        if provedor == "email" or (provedor == "google" and dados.get("email_verified") is True):
+            try:
+                return UUID(str(usuario["id"])), email
+            except (ValueError, KeyError) as erro:
+                raise ErroIdentidade(401, "conta_invalida", "Conta corporativa inválida.") from erro
+    raise ErroIdentidade(403, "provedor_invalido", "Use uma conta corporativa autorizada.")
 
 
 def autenticar(token: str) -> dict:

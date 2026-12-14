@@ -10,8 +10,8 @@ from pydantic import Field, model_validator
 from backend.adapters.drive_comercial import DriveComercial, DriveIndisponivel
 from backend.api.identidade import Entrada, Membro, exigirGestao
 from backend.services.carteira import carregar, consultaRecurso
-from backend.services.identidade import auditar
-from backend.services.tarefas import conexaoAtiva
+from backend.services.identidade import CARGOS_COMPARTILHAMENTO, auditar
+from backend.services.tarefas import ESCOPO_GESTAO, conexaoAtiva
 
 
 rotas = APIRouter(prefix="/api/v1/templates", tags=["Templates corporativos"])
@@ -105,20 +105,25 @@ def copiar(modelo:Modelo,entrada:PedidoCopia,membro:Membro):
 @rotas.post("/reconciliar")
 def reconciliar(membro:Membro):
     with conexaoAtiva(membro) as banco:
-        exigirGestao(banco,membro,{"presidente","diretorComercialMarketing"})
+        exigirGestao(banco,membro,CARGOS_COMPARTILHAMENTO)
         escopo = consultaRecurso("projeto").replace("gestor.id=%s", 'gestor.id=d."membroId"')
+        projetosDaGestao = f'''SELECT projeto.id FROM comercial.projeto projeto
+            JOIN comercial.membro responsavel ON responsavel.id=projeto."responsavelId"
+            JOIN comercial.membro gestor ON gestor.id=%s AND gestor."organizationId"=projeto."organizationId"
+            WHERE {ESCOPO_GESTAO}'''
         banco.execute(f'''UPDATE comercial.destinatario_template d SET estado='revogar'
             FROM comercial.copia_template c JOIN comercial.projeto p ON p.id=c."projetoId"
-            WHERE c.id=d."copiaId" AND p."organizationId"=%s AND d.estado IN ('pendente','confirmado')
+            WHERE c.id=d."copiaId" AND p.id IN ({projetosDaGestao}) AND d.estado IN ('pendente','confirmado')
             AND NOT EXISTS (SELECT 1 FROM ({escopo}) autorizado WHERE autorizado.id=p.id
                AND (d.permissao='leitura' OR autorizado."podeEditar" OR
                    (d.permissao='comentario' AND EXISTS (SELECT 1 FROM comercial.concessao g
                     WHERE g."membroId"=d."membroId" AND g."tipoRecurso"='projeto' AND g."recursoId"=p.id
                     AND g.permissao='comentario' AND g."revogadaEm" IS NULL AND (g."expiraEm" IS NULL OR g."expiraEm">now())))))''',
-            (membro["organizationId"],))
-        pendentes=banco.execute('''SELECT d."copiaId",d."membroId",c."arquivoDrive",m.email FROM comercial.destinatario_template d
+            (membro["id"],))
+        pendentes=banco.execute(f'''SELECT d."copiaId",d."membroId",c."arquivoDrive",m.email FROM comercial.destinatario_template d
             JOIN comercial.copia_template c ON c.id=d."copiaId" JOIN comercial.membro m ON m.id=d."membroId"
-            WHERE m."organizationId"=%s AND d.estado='revogar' LIMIT 100 FOR UPDATE OF d SKIP LOCKED''',(membro["organizationId"],)).fetchall()
+            WHERE c."projetoId" IN ({projetosDaGestao}) AND d.estado='revogar'
+            LIMIT 100 FOR UPDATE OF d SKIP LOCKED''',(membro["id"],)).fetchall()
         concluidos=0
         try:
             drive=DriveComercial() if pendentes else None
@@ -129,7 +134,8 @@ def reconciliar(membro:Membro):
                 concluidos+=1
         except DriveIndisponivel:
             pass
-        restantes=banco.execute('''SELECT count(*) AS total FROM comercial.destinatario_template d
-            JOIN comercial.membro m ON m.id=d."membroId" WHERE m."organizationId"=%s AND d.estado='revogar' ''',
-            (membro["organizationId"],)).fetchone()["total"]
+        restantes=banco.execute(f'''SELECT count(*) AS total FROM comercial.destinatario_template d
+            JOIN comercial.copia_template c ON c.id=d."copiaId"
+            WHERE c."projetoId" IN ({projetosDaGestao}) AND d.estado='revogar' ''',
+            (membro["id"],)).fetchone()["total"]
         return {"revogados":concluidos,"pendentes":restantes}

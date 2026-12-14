@@ -1,0 +1,14 @@
+.comercial-modal { position:fixed; inset:0; margin:auto; width:min(100% - 24px,560px); max-height:calc(100dvh - 24px); overflow:auto; padding:22px; border:1px solid var(--border); border-radius:12px; background:var(--bg-panel); color:var(--text-primary); box-shadow:0 16px 50px #0006; }
+.comercial-modal::backdrop { background:#030a14a8; }
+.comercial-modal > header { display:flex; align-items:start; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.comercial-modal > header h2 { font-size:1.45rem; font-weight:700; overflow-wrap:anywhere; }
+.comercial-icone { display:grid; place-items:center; min-width:34px; min-height:32px; cursor:pointer; border-radius:5px; }
+.comercial-icone:hover { background:var(--blue-dim); }
+.comercial-modos { display:inline-flex; padding:3px; gap:2px; width:max-content; border:1px solid var(--border); border-radius:7px; background:var(--bg-panel); }
+.comercial-modos button { display:flex; align-items:center; gap:7px; padding:7px 10px; border-radius:5px; cursor:pointer; }
+.comercial-modos button[aria-pressed="true"], .comercial-modos button:hover { background:var(--blue-dim); }
+.comercial-indicadores { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:12px; }
+.comercial-indicadores > div { min-width:0; padding:12px 15px; background:var(--bg-panel); border:1px solid var(--border); border-radius:8px; }
+.comercial-indicadores dt { color:var(--text-secondary); font-size:.85rem; }
+.comercial-indicadores dd { font-variant-numeric:tabular-nums; font-weight:700; font-size:1.35rem; overflow-wrap:anywhere; }
+@media (max-width:600px) { .comercial-modal { padding:15px; } }

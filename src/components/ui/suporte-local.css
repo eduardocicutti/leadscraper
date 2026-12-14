@@ -1,0 +1,75 @@
+.preferencias-locais > .painel,
+.diagnostico-local > .painel:not(.apresentacao-produto) {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 12px;
+}
+
+.preferencias-locais .painel-titulo,
+.diagnostico-local .painel-titulo { margin: 0; }
+
+.preferencias-locais .texto-secundario,
+.diagnostico-local > .painel:not(.apresentacao-produto) .texto-secundario,
+.diagnostico-local .lista-diagnostico,
+.diagnostico-local .caminho-tecnico { margin: 0; }
+
+.preferencias-locais .campo,
+.diagnostico-local .lista-diagnostico,
+.diagnostico-local .status-prospeccao { width: 100%; }
+
+.escala-local-rotulo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.escala-local-rotulo strong {
+  color: var(--text-primary);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="range"]:is(.preferencias-locais *, .formulario-prospeccao *) {
+  accent-color: var(--blue-action);
+}
+
+.suporte-local-status {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 20px;
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  font-size: .8125rem;
+}
+
+.suporte-local-status[data-estado="conectado"] { color: var(--success); }
+.suporte-local-status[data-estado="revogado"] { color: var(--danger); }
+
+.suporte-local-linha {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.suporte-local-aviso,
+.suporte-local-formulario {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 12px;
+}
+
+.suporte-local-formulario p { color: var(--text-secondary); }
+
+.suporte-local-formulario > .botao,
+.suporte-local-aviso > .botao { justify-self: start; }
+
+.diagnostico-local .status-prospeccao {
+  border: 0;
+  border-radius: 0;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}

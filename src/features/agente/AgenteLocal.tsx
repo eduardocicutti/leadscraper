@@ -9,6 +9,7 @@ import { API_URL } from "../../config/produto";
 import { Botao } from "../../components/ui/Botao";
 import { Painel } from "../../components/ui/Painel";
 import { StatusBar } from "../../components/StatusBar";
+import "../../components/ui/suporte-local.css";
 
 type Diagnostico = {
   estado: "desconectado" | "conectado" | "aguardando" | "revogado"; dispositivoId: string | null;
@@ -36,16 +37,26 @@ function PareamentoLocal() {
   });
   const agente = diagnostico.data;
   return <Painel titulo="Vínculo com a Plataforma Comercial" icone={Monitor}>
-    {diagnostico.isPending ? <p>Verificando agente…</p> : diagnostico.error ? <p role="alert">{mensagemErro(diagnostico.error)}</p> : agente && <>
-      <p><strong>{ESTADOS[agente.estado]}</strong>{agente.nome && " · " + agente.nome}</p>
+    {diagnostico.isPending ? <p role="status">Verificando agente…</p> : diagnostico.error ? (
+      <div className="suporte-local-aviso" role="alert">
+        <p>{mensagemErro(diagnostico.error)}</p>
+        <Botao icone={RefreshCw} carregando={diagnostico.isFetching} onClick={() => void diagnostico.refetch()}>
+          Consultar vínculo
+        </Botao>
+      </div>
+    ) : agente && <>
+      <p className="suporte-local-linha">
+        <strong className="suporte-local-status" data-estado={agente.estado}>{ESTADOS[agente.estado]}</strong>
+        {agente.nome && <span>{agente.nome}</span>}
+      </p>
       {agente.erro && <p role="status">{agente.erro}</p>}
       {agente.dispositivoId && agente.estado !== "revogado" ? <>
         <p>Lotes a enviar: {agente.pendentes}</p>
         <Botao carregando={alterar.isPending} onClick={() => alterar.mutate("desconectar")}>Desconectar da plataforma</Botao>
-      </> : <form className="formulario-corporativo" onSubmit={evento => { evento.preventDefault(); alterar.mutate("parear"); }}>
-        <p>Na plataforma, abra Prospecção e gere um código neste computador.</p>
-        <label>Nome deste computador<input required maxLength={80} value={nome} onChange={evento => definirNome(evento.target.value)} /></label>
-        <label>Código de pareamento<input required autoComplete="off" spellCheck={false} value={codigo} onChange={evento => definirCodigo(evento.target.value)} /></label>
+      </> : <form className="suporte-local-formulario" onSubmit={evento => { evento.preventDefault(); alterar.mutate("parear"); }}>
+        <p>Na plataforma corporativa, abra Prospecção e gere um código de pareamento.</p>
+        <label className="campo">Nome deste computador<input required maxLength={80} value={nome} onChange={evento => definirNome(evento.target.value)} /></label>
+        <label className="campo">Código de pareamento<input required autoComplete="off" spellCheck={false} value={codigo} onChange={evento => definirCodigo(evento.target.value)} /></label>
         <Botao type="submit" variante="primario" carregando={alterar.isPending}>Conectar à plataforma</Botao>
       </form>}
     </>}
@@ -59,10 +70,10 @@ export function AgenteLocal() {
   const leads = useAppStore((estado) => estado.leads);
   const navegar = useAppStore((estado) => estado.setActiveView);
   return (
-    <div className="grade-configuracoes">
+    <div className="grade-configuracoes diagnostico-local">
       <PareamentoLocal />
       <Painel titulo="Conexão local" icone={Monitor}>
-        <span className="selo">
+        <span className="suporte-local-status" data-estado={conexao.data?.db_ready ? "conectado" : "aguardando"}>
           {conexao.isPending
             ? "Verificando"
             : conexao.isError

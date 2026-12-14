@@ -3,14 +3,14 @@ import { API_URL } from "../../config/produto";
 import { useAppStore } from "../../store";
 import { modoCorporativo, requisicao } from "../corporativo/servico";
 
-export type Pasta = { id:string; nome:string; empresaNome:string; servicoPrestado:string|null; ano:number|null; tituloPasta:string|null };
+export type Pasta = { id:string; nome:string; empresaNome:string; servicoPrestado:string|null; ano:number|null; tituloPasta:string|null; podeEditar?:boolean };
 export type Pessoa = {id:string;nome:string};
-export type Arquivo = {id:string;nomeOriginal:string;descricao:string;tipoDocumento:string;participantes:Pessoa[];versao:number;criadoEm:string};
+export type Arquivo = {id:string;nomeOriginal:string;nomeExibido?:string;revisaoMetadados?:number;descricao:string;tipoDocumento:string;participantes:Pessoa[];versao:number;criadoEm:string};
 export type Pagina<T> = {itens:T[];pagina:number;total:number};
 export type Copia = {id:string;titulo:string;url:string;estado:string;destinatarios:{membroId:string;permissao:string;estado:string}[]};
 
-export async function acesso(caminho:string, entrada?:unknown):Promise<Response> {
-  const opcoes:RequestInit=entrada===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(entrada)};
+export async function acesso(caminho:string, entrada?:unknown, metodo=entrada===undefined?"GET":"POST"):Promise<Response> {
+  const opcoes:RequestInit=entrada===undefined?{method:metodo}:{method:metodo,headers:{"Content-Type":"application/json"},body:JSON.stringify(entrada)};
   if(modoCorporativo) return requisicao(caminho,opcoes);
   const headers=new Headers(opcoes.headers);
   headers.set("X-Operador-Local",useAppStore.getState().prospectador.trim()||"Operador local");

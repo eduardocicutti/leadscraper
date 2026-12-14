@@ -8,7 +8,10 @@ from uuid import uuid4
 from backend.core.logging import logger
 
 
-MIGRACOES = ("001_crm_local.sql", "002_crm_origem_historico.sql", "003_fluxo_comercial.sql", "004_documentos.sql")
+MIGRACOES = (
+    "001_crm_local.sql", "002_crm_origem_historico.sql", "003_fluxo_comercial.sql",
+    "004_documentos.sql", "005_indice_documentos.sql",
+)
 
 
 def lerMigracao(arquivo: str) -> str:

@@ -41,12 +41,12 @@ export function VinculosProjeto({projeto}:{projeto:Projeto}) {
   }});
   return <section><h3>Registros vinculados</h3>
     {projeto.vinculos?.length?<ul>{projeto.vinculos.map(v=><li key={v.tipo+v.registroId}>{rotulos[v.tipo]} · {v.nome}</li>)}</ul>:<p>Nenhum registro vinculado.</p>}
-    {aberto?<form onSubmit={e=>{e.preventDefault();vincular.mutate();}}>
+    {projeto.podeEditar!==false && (aberto?<form onSubmit={e=>{e.preventDefault();vincular.mutate();}}>
       <label className="campo">Tipo de registro<select value={tipo} onChange={e=>{const valor=e.target.value;if(valor==="empresa"||valor==="atividade"||valor==="busca"){trocarTipo(valor);selecionar("");paginar(1);}}}><option value="empresa">Empresa</option><option value="atividade">Tarefa</option><option value="busca">Busca</option></select></label>
       <label className="campo">Registro<select required value={registroId} onChange={e=>selecionar(e.target.value)}><option value="">Selecione</option>{registros.data?.itens.map(r=><option key={r.id} value={r.id} disabled={projeto.vinculos?.some(v=>v.tipo===tipo&&v.registroId===r.id)}>{r.nome}</option>)}</select></label>
       {registros.isFetching&&<p role="status">Consultando registros…</p>}
       {registros.data && registros.data.total>25&&<div className="acoes"><Botao disabled={pagina===1} onClick={()=>{paginar(pagina-1);selecionar("");}}>Anterior</Botao><Botao disabled={pagina*25>=registros.data.total} onClick={()=>{paginar(pagina+1);selecionar("");}}>Próxima</Botao></div>}
       {(registros.error||vincular.error)&&<p role="alert">{(registros.error||vincular.error)?.message}</p>}
       <div className="acoes"><Botao type="submit" disabled={!registroId} carregando={vincular.isPending}>Confirmar vínculo</Botao><Botao disabled={vincular.isPending} onClick={()=>abrir(false)}>Cancelar</Botao></div>
-    </form>:<Botao onClick={()=>{selecionar("");vincular.reset();abrir(true);}}>Vincular registro</Botao>}</section>;
+    </form>:<Botao onClick={()=>{selecionar("");vincular.reset();abrir(true);}}>Vincular registro</Botao>)}</section>;
 }

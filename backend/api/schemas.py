@@ -75,6 +75,7 @@ class SpreadsheetImportRequest(BaseModel):
     filename: str
     content_base64: str
     prospectador: str = ""
+    mapeamento: dict[int, str] | None = None
 
 
 class BackupRestoreRequest(BaseModel):

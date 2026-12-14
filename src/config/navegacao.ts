@@ -122,7 +122,6 @@ export const NAVEGACAO: ItemNavegacao[] = [
     descricao: "Membros, cargos e organização da equipe.",
     icone: Users,
     grupo: 1,
-    fase: "6",
   },
   {
     tela: "settings",
